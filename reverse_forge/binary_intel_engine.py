@@ -948,6 +948,40 @@ class BinaryIntelEngine:
                 results=[asdict(b_rep)],
             )
 
+        # 4c-duodecies. 16-Category Omni Toolkit queries (PCAP/Netzob, ImHex .hexpat, JVM .class, Binwalk)
+        if any(w in ql for w in ("pcap", "netzob", "wireshark", "packet")):
+            from reverse_forge.omni_toolkit_16cat import OmniToolkit16CatEngine
+            p_rep = OmniToolkit16CatEngine().dissect_pcap_and_infer_protocol(self.binary_bytes)
+            return SmartQueryAnswer(
+                query=q,
+                intent_classified="PCAP_NETZOB_PROTOCOL_DISSECTION",
+                summary_answer=f"PCAP Valid={p_rep.is_valid_pcap}, Packets={p_rep.total_packets}, Grammar: {p_rep.inferred_protocol_struct}",
+                total_matches=max(1, p_rep.total_packets),
+                results=[asdict(p_rep)],
+            )
+
+        if any(w in ql for w in ("imhex", "hexpat")):
+            from reverse_forge.omni_toolkit_16cat import OmniToolkit16CatEngine
+            fields = OmniToolkit16CatEngine().evaluate_imhex_pattern(self.binary_bytes, "struct Header { u16 magic; u16 cblp; u32 reserved; };", 0)
+            return SmartQueryAnswer(
+                query=q,
+                intent_classified="IMHEX_STRUCT_EVALUATION",
+                summary_answer=f"Evaluated {len(fields)} ImHex pattern field(s) at offset 0x0.",
+                total_matches=len(fields),
+                results=[asdict(x) for x in fields],
+            )
+
+        if any(w in ql for w in ("binwalk", "squashfs", "uimage")):
+            from reverse_forge.omni_toolkit_16cat import OmniToolkit16CatEngine
+            carved = OmniToolkit16CatEngine().carve_firmware_partitions(self.binary_bytes)
+            return SmartQueryAnswer(
+                query=q,
+                intent_classified="BINWALK_PARTITION_CARVING",
+                summary_answer=f"Carved {len(carved)} embedded firmware partition/stream signature(s).",
+                total_matches=len(carved),
+                results=[asdict(x) for x in carved],
+            )
+
         # 4d. Direct Syscalls query
         if "syscall" in ql:
             from reverse_forge.syscall_struct_engine import SyscallAndStructEngine

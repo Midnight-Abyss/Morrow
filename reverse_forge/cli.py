@@ -555,6 +555,28 @@ def main():
     rd_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
     rd_p.add_argument("--output", "-o", help="Optional path to write JSON P-Code decompilation report")
 
+    # pcap-dissect (Phase 91-100: Wireshark/Zeek PCAP Dissector & Netzob Protocol Grammar Inferencer)
+    pc_p = subparsers.add_parser("pcap-dissect", help="Dissect PCAP capture and infer L7 binary protocol struct grammar (Wireshark/Netzob)")
+    pc_p.add_argument("--input", "-i", required=True, help="Target .pcap file")
+    pc_p.add_argument("--output", "-o", help="Optional path to write JSON PCAP protocol report")
+
+    # imhex-eval (Phase 91-100: ImHex .hexpat Binary Struct Pattern DSL Evaluator)
+    ih_p = subparsers.add_parser("imhex-eval", help="Evaluate an ImHex .hexpat struct definition against a binary file")
+    ih_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
+    ih_p.add_argument("--pattern", "-p", default="struct Header { u16 magic; u16 cblp; u32 reserved; };", help="ImHex struct pattern")
+    ih_p.add_argument("--offset", type=int, default=0, help="Starting byte offset")
+    ih_p.add_argument("--output", "-o", help="Optional path to write JSON evaluated fields")
+
+    # jvm-decompile (Phase 91-100: Recaf/CFR/FernFlower Java .class Bytecode Decompiler)
+    jv_p = subparsers.add_parser("jvm-decompile", help="Parse JVM .class (0xCAFEBABE) constant pool and decompile to Java")
+    jv_p.add_argument("--input", "-i", required=True, help="Target .class file")
+    jv_p.add_argument("--output", "-o", help="Optional path to write JSON JVM decompilation report")
+
+    # binwalk-carve (Phase 91-100: Binwalk Embedded Filesystem & Compression Partition Carver)
+    bw_p = subparsers.add_parser("binwalk-carve", help="Scan firmware image for SquashFS, CramFS, UBI, uImage, DTB, and compressed streams")
+    bw_p.add_argument("--input", "-i", required=True, help="Target firmware image")
+    bw_p.add_argument("--output", "-o", help="Optional path to write JSON Binwalk partition report")
+
     args = parser.parse_args()
     installer = ToolchainInstaller()
 
@@ -979,11 +1001,11 @@ def main():
             "IndirectJumpTableResolver", "PDBSymbolEngine", "StructLayoutRecoveryEngine",
             "FLIRTRuntimeEngine", "GDBRSPClient", "VirtualizedCanvasEngine",
             "RecursiveDescentDisassembler", "GoRustReconstructor", "ForgeScriptingWorkspace",
-            "UnifiedDecompilerPipeline", "BinaryVulnerabilityScannerEngine", "BytecodeManagedEngine", "DeterministicCPUEmulator", "ABIAndStackFrameEngine", "ConfigAndCryptoExtractorEngine", "ArchiveContainerTriageEngine", "YaraSigmaIOCGenerator", "Tier2BridgeExporter", "UnderConstrainedMicroVisor", "MultiDecompilerFusionEngine", "LiveMemoryAndDumpEngine", "NativeRustAccelerator",
+            "UnifiedDecompilerPipeline", "BinaryVulnerabilityScannerEngine", "BytecodeManagedEngine", "DeterministicCPUEmulator", "ABIAndStackFrameEngine", "ConfigAndCryptoExtractorEngine", "ArchiveContainerTriageEngine", "YaraSigmaIOCGenerator", "Tier2BridgeExporter", "UnderConstrainedMicroVisor", "MultiDecompilerFusionEngine", "LiveMemoryAndDumpEngine", "NativeRustAccelerator", "OmniToolkit16CatEngine", "RustPcapNetzobEngine", "RustImHexPatternEngine",
         ]
         report = {
-            "version": "15.0.0-rust-titan",
-            "phases_implemented": 90,
+            "version": "16.0.0-omni-rust",
+            "phases_implemented": 100,
             "internal_engines_count": len(internal_engines),
             "internal_engines_status": "ALL_READY",
             "external_toolchains": {
@@ -1709,6 +1731,42 @@ def main():
         c_out = NativeRustAccelerator.native_ghidra_pcode_decompile(code_slice[:512], base_va=entry_va or 0x401000)
         v_out = NativeRustAccelerator.native_visor_exec(code_slice[:512], base_va=entry_va or 0x401000)
         _write_or_print({"pcode_decompiled_c": c_out, "visor_execution": v_out}, args.output, "Native Rust Ghidra P-Code Decompilation")
+
+    elif args.command == "pcap-dissect":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.omni_toolkit_16cat import OmniToolkit16CatEngine
+        with open(args.input, "rb") as f:
+            data = f.read()
+        rep = OmniToolkit16CatEngine().dissect_pcap_and_infer_protocol(data)
+        _write_or_print(asdict(rep), args.output, "PCAP Dissection & Netzob Protocol Grammar")
+
+    elif args.command == "imhex-eval":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.omni_toolkit_16cat import OmniToolkit16CatEngine
+        with open(args.input, "rb") as f:
+            data = f.read()
+        fields = OmniToolkit16CatEngine().evaluate_imhex_pattern(data, args.pattern, args.offset)
+        _write_or_print({"fields_count": len(fields), "fields": [asdict(x) for x in fields]}, args.output, "ImHex Struct Pattern Evaluation")
+
+    elif args.command == "jvm-decompile":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.omni_toolkit_16cat import OmniToolkit16CatEngine
+        with open(args.input, "rb") as f:
+            data = f.read()
+        rep = OmniToolkit16CatEngine().decompile_jvm_class(data)
+        _write_or_print(asdict(rep), args.output, "JVM .class Constant-Pool Decompilation")
+
+    elif args.command == "binwalk-carve":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.omni_toolkit_16cat import OmniToolkit16CatEngine
+        with open(args.input, "rb") as f:
+            data = f.read()
+        hits = OmniToolkit16CatEngine().carve_firmware_partitions(data)
+        _write_or_print({"partitions_count": len(hits), "partitions": [asdict(x) for x in hits]}, args.output, "Binwalk Firmware Partition Carving")
 
 
 if __name__ == "__main__":

@@ -1183,10 +1183,35 @@ class GUIWorkbenchHandler(http.server.BaseHTTPRequestHandler):
             self._json_response({
                 "status": "ready",
                 "engine": "R3V3R53//F0RG3",
-                "version": "15.0.0-rust-titan",
-                "active_engines": 75,
+                "version": "16.0.0-omni-rust",
+                "active_engines": 78,
                 "default_binary": self.default_binary_path,
             })
+            return
+
+        elif path == "/api/pcap":
+            bin_path = query.get("path", [self.default_binary_path or ""])[0]
+            if not bin_path or not os.path.exists(bin_path):
+                self._json_response({"status": "error", "error": "Invalid path"}, status=400)
+                return
+            from reverse_forge.omni_toolkit_16cat import OmniToolkit16CatEngine
+            with open(bin_path, "rb") as f:
+                data = f.read(8 * 1024 * 1024)
+            rep = OmniToolkit16CatEngine().dissect_pcap_and_infer_protocol(data)
+            self._json_response({"status": "ok", "pcap_report": asdict(rep)})
+            return
+
+        elif path == "/api/imhex":
+            bin_path = query.get("path", [self.default_binary_path or ""])[0]
+            pat = query.get("pattern", ["struct Header { u16 magic; u16 cblp; u32 reserved; };"])[0]
+            if not bin_path or not os.path.exists(bin_path):
+                self._json_response({"status": "error", "error": "Invalid path"}, status=400)
+                return
+            from reverse_forge.omni_toolkit_16cat import OmniToolkit16CatEngine
+            with open(bin_path, "rb") as f:
+                data = f.read(1048576)
+            fields = OmniToolkit16CatEngine().evaluate_imhex_pattern(data, pat, 0)
+            self._json_response({"status": "ok", "fields": [asdict(x) for x in fields]})
             return
 
         elif path == "/api/rust-bench":

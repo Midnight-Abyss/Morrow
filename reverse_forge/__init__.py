@@ -1,4 +1,4 @@
-__version__ = "15.0.0-rust-titan"
+__version__ = "16.0.0-omni-rust"
 
 from reverse_forge.scripting_api import ForgeScriptingWorkspace, open_binary as open, from_bytes
 

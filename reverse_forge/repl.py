@@ -115,6 +115,10 @@ COMMAND_GROUPS: Dict[str, List[Tuple[str, str]]] = {
         ("memory-dump", "Windows Minidump MDMP, ELF core & PE unmapper"),
         ("rust-bench", "Benchmark zero-copy Rust/C-ABI core vs Python"),
         ("rust-decompile", "Native Rust Ghidra P-Code & Heritage SSA decompiler"),
+        ("pcap-dissect", "Wireshark/Netzob PCAP & protocol grammar dissector"),
+        ("imhex-eval", "ImHex .hexpat binary struct pattern evaluator"),
+        ("jvm-decompile", "Recaf/CFR Java .class constant-pool decompiler"),
+        ("binwalk-carve", "Binwalk SquashFS/uImage/DTB firmware carver"),
         ("decompile-full",   "8-Pass Unified Decompiler (Disasm->Switch->FLIRT->SSA->Struct)"),
         ("capabilities",     "CAPA-style behavioral capabilities & MITRE ATT&CK matrix"),
         ("xrefs",            "Bidirectional CALL, JMP & RIP-relative string cross-references"),
@@ -277,7 +281,7 @@ BANNER = r"""
  ║   ██╔══██╗ ╚═══██╗╚██╗ ██╔╝██╔══╝ ██╔══██╗╚═══██╗ ╚═══██╗            ║
  ║   ██║  ██║██████╔╝ ╚████╔╝ ███████╗██║  ██║██████╔╝██████╔╝          ║
  ║   ╚═╝  ╚═╝╚═════╝   ╚═══╝  ╚══════╝╚═╝  ╚═╝╚═════╝ ╚═════╝           ║
- ║            ╔═╗╔═╗╦═╗╔═╗╔═╗  //  F0RG3  v15.0.0-rust-titan            ║
+ ║            ╔═╗╔═╗╦═╗╔═╗╔═╗  //  F0RG3  v16.0.0-omni-rust            ║
  ║            ╠╣ ║ ║╠╦╝║ ╦║╣                                            ║
  ║            ╚  ╚═╝╩╚═╚═╝╚═╝  47 Engines · 54 Commands · Stateful TUI  ║
  ╚══════════════════════════════════════════════════════════════════════╝
@@ -287,7 +291,7 @@ BANNER = r"""
 def _print_banner() -> None:
     for line in BANNER.strip().splitlines():
         if "v7.0.0" in line:
-            line = line.replace("v15.0.0-rust-titan", _yellow("v15.0.0-rust-titan"))
+            line = line.replace("v16.0.0-omni-rust", _yellow("v16.0.0-omni-rust"))
         if "╔" in line or "╚" in line or "║" in line:
             line = _magenta(line) if ("██" in line or "═╗" in line or "═╝" in line) else _blue(line)
         print(line)
@@ -559,7 +563,7 @@ def repl_main(initial_binary: Optional[str] = None) -> None:
             continue
 
         elif cmd == "version":
-            print(f"\n  {_bold('R3V3R53//F0RG3')} {_yellow('v15.0.0-rust-titan')}")
+            print(f"\n  {_bold('R3V3R53//F0RG3')} {_yellow('v16.0.0-omni-rust')}")
             print(f"  {_dim('47 internal engines · 54 subcommands · pure Python core')}\n")
             continue
 

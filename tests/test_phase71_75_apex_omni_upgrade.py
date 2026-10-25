@@ -152,7 +152,7 @@ class TestPhase75WebEndpointsAndApexOmniCLI(unittest.TestCase):
             capture_output=True, text=True, check=True,
         )
         doc = json.loads(doc_proc.stdout)
-        self.assertIn(doc["version"], ("12.0.0-apex-omni", "13.0.0-vanguard", "14.0.0-transcendent", "15.0.0-rust-titan"))
+        self.assertIn(doc["version"], ("12.0.0-apex-omni", "13.0.0-vanguard", "14.0.0-transcendent", "15.0.0-rust-titan", "16.0.0-omni-rust"))
         self.assertGreaterEqual(doc["phases_implemented"], 75)
         self.assertGreaterEqual(doc["internal_engines_count"], 68)
         self.assertEqual(doc["internal_engines_status"], "ALL_READY")
