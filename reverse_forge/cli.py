@@ -529,6 +529,22 @@ def main():
     eb_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
     eb_p.add_argument("--output", "-o", help="Optional path to write JSON Layer-2 bridge package")
 
+    # force-exec (Phase 81: Under-Constrained Force-Execution & Auto-Paging CPU Micro-Visor)
+    fe_p = subparsers.add_parser("force-exec", help="Force-execute binary across both conditional branch arms with lazy shadow auto-paging")
+    fe_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
+    fe_p.add_argument("--paths", type=int, default=4, help="Maximum branch paths to explore")
+    fe_p.add_argument("--output", "-o", help="Optional path to write JSON force-execution report")
+
+    # decompile-fuse (Phase 82: Multi-Decompiler AST Fusion, Pre-Deobfuscation & Visor Verification)
+    dfu_p = subparsers.add_parser("decompile-fuse", help="Run Multi-Decompiler AST Fusion with pre-deobfuscation & visor return verification")
+    dfu_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
+    dfu_p.add_argument("--output", "-o", help="Optional path to write JSON fused decompilation report")
+
+    # memory-dump (Phase 84: Windows Minidump MDMP, ELF ET_CORE & In-Memory PE Unmapper)
+    md_p = subparsers.add_parser("memory-dump", help="Analyze Windows Minidump (.dmp), ELF Core Dump, or unmap in-memory PE image")
+    md_p.add_argument("--input", "-i", required=True, help="Target minidump, core dump, or memory-dumped PE")
+    md_p.add_argument("--output", "-o", help="Optional path to write JSON memory dump forensics report")
+
     args = parser.parse_args()
     installer = ToolchainInstaller()
 
@@ -953,11 +969,11 @@ def main():
             "IndirectJumpTableResolver", "PDBSymbolEngine", "StructLayoutRecoveryEngine",
             "FLIRTRuntimeEngine", "GDBRSPClient", "VirtualizedCanvasEngine",
             "RecursiveDescentDisassembler", "GoRustReconstructor", "ForgeScriptingWorkspace",
-            "UnifiedDecompilerPipeline", "BinaryVulnerabilityScannerEngine", "BytecodeManagedEngine", "DeterministicCPUEmulator", "ABIAndStackFrameEngine", "ConfigAndCryptoExtractorEngine", "ArchiveContainerTriageEngine", "YaraSigmaIOCGenerator", "Tier2BridgeExporter",
+            "UnifiedDecompilerPipeline", "BinaryVulnerabilityScannerEngine", "BytecodeManagedEngine", "DeterministicCPUEmulator", "ABIAndStackFrameEngine", "ConfigAndCryptoExtractorEngine", "ArchiveContainerTriageEngine", "YaraSigmaIOCGenerator", "Tier2BridgeExporter", "UnderConstrainedMicroVisor", "MultiDecompilerFusionEngine", "LiveMemoryAndDumpEngine",
         ]
         report = {
-            "version": "13.0.0-vanguard",
-            "phases_implemented": 80,
+            "version": "14.0.0-transcendent",
+            "phases_implemented": 85,
             "internal_engines_count": len(internal_engines),
             "internal_engines_status": "ALL_READY",
             "external_toolchains": {
@@ -1617,6 +1633,49 @@ def main():
         intel = BinaryIntelEngine(data, filepath=args.input)
         pkg = Tier2BridgeExporter().export_bridge_package(intel.get_full_dossier())
         _write_or_print(asdict(pkg), args.output, "Layer-1 to Layer-2 Bridge Package (IDA/Ghidra/Binja/x64dbg)")
+
+    elif args.command == "force-exec":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.underconstrained_visor_engine import UnderConstrainedMicroVisor
+        with open(args.input, "rb") as f:
+            data = f.read()
+        ce = CorrelationEngine()
+        fmt = ce.identify_format(data)
+        meta = (
+            PEAnalyzer(data).analyze() if fmt == "PE"
+            else (ELFAnalyzer(data).analyze() if fmt == "ELF"
+                  else (MachOAnalyzer(data).analyze() if fmt == "Mach-O" else {}))
+        )
+        code_slice, entry_va = CorrelationEngine._resolve_disassembly_slice(data, meta)
+        rep = UnderConstrainedMicroVisor(base_va=entry_va or 0x401000).force_execute_function(code_slice[:1024], max_paths=args.paths)
+        _write_or_print(asdict(rep), args.output, "Under-Constrained Force-Execution & Auto-Paging Visor")
+
+    elif args.command == "decompile-fuse":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.multi_decompiler_fusion_engine import MultiDecompilerFusionEngine
+        with open(args.input, "rb") as f:
+            data = f.read()
+        ce = CorrelationEngine()
+        fmt = ce.identify_format(data)
+        meta = (
+            PEAnalyzer(data).analyze() if fmt == "PE"
+            else (ELFAnalyzer(data).analyze() if fmt == "ELF"
+                  else (MachOAnalyzer(data).analyze() if fmt == "Mach-O" else {}))
+        )
+        code_slice, entry_va = CorrelationEngine._resolve_disassembly_slice(data, meta)
+        rep = MultiDecompilerFusionEngine().decompile_with_fusion(code_slice, base_va=entry_va or 0x401000)
+        _write_or_print(asdict(rep), args.output, "Multi-Decompiler AST Fusion & Visor Verification")
+
+    elif args.command == "memory-dump":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.live_memory_dump_engine import LiveMemoryAndDumpEngine
+        with open(args.input, "rb") as f:
+            data = f.read()
+        rep = LiveMemoryAndDumpEngine().analyze_dump(data)
+        _write_or_print(asdict(rep), args.output, "Memory Dump & In-Memory PE Forensics")
 
 
 if __name__ == "__main__":

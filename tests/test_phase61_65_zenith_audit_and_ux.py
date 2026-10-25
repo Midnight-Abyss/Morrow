@@ -167,7 +167,7 @@ class TestPhase63To65WebUploadAnnotateAndZenithCLI(unittest.TestCase):
             capture_output=True, text=True, check=True,
         )
         doc_json = json.loads(doc.stdout)
-        self.assertIn(doc_json["version"], ("10.0.0-zenith", "11.0.0-eternal", "12.0.0-apex-omni", "13.0.0-vanguard"))
+        self.assertIn(doc_json["version"], ("10.0.0-zenith", "11.0.0-eternal", "12.0.0-apex-omni", "13.0.0-vanguard", "14.0.0-transcendent"))
         self.assertGreaterEqual(doc_json["phases_implemented"], 65)
         self.assertGreaterEqual(doc_json["internal_engines_count"], 63)
 

@@ -110,6 +110,9 @@ COMMAND_GROUPS: Dict[str, List[Tuple[str, str]]] = {
         ("container-triage", "Recursive APK/ZIP/PyInstaller/PDF/OLE2 triage"),
         ("generate-yara", "Auto-generate YARA, SIGMA & STIX 2.1 rules"),
         ("export-bridge", "Export Layer-1 triage to IDA/Ghidra/Binja/x64dbg"),
+        ("force-exec", "Under-constrained multi-path force-execution visor"),
+        ("decompile-fuse", "Multi-decompiler AST consensus & visor fusion"),
+        ("memory-dump", "Windows Minidump MDMP, ELF core & PE unmapper"),
         ("decompile-full",   "8-Pass Unified Decompiler (Disasm->Switch->FLIRT->SSA->Struct)"),
         ("capabilities",     "CAPA-style behavioral capabilities & MITRE ATT&CK matrix"),
         ("xrefs",            "Bidirectional CALL, JMP & RIP-relative string cross-references"),
@@ -272,7 +275,7 @@ BANNER = r"""
  ║   ██╔══██╗ ╚═══██╗╚██╗ ██╔╝██╔══╝ ██╔══██╗╚═══██╗ ╚═══██╗            ║
  ║   ██║  ██║██████╔╝ ╚████╔╝ ███████╗██║  ██║██████╔╝██████╔╝          ║
  ║   ╚═╝  ╚═╝╚═════╝   ╚═══╝  ╚══════╝╚═╝  ╚═╝╚═════╝ ╚═════╝           ║
- ║            ╔═╗╔═╗╦═╗╔═╗╔═╗  //  F0RG3  v13.0.0-vanguard            ║
+ ║            ╔═╗╔═╗╦═╗╔═╗╔═╗  //  F0RG3  v14.0.0-transcendent            ║
  ║            ╠╣ ║ ║╠╦╝║ ╦║╣                                            ║
  ║            ╚  ╚═╝╩╚═╚═╝╚═╝  47 Engines · 54 Commands · Stateful TUI  ║
  ╚══════════════════════════════════════════════════════════════════════╝
@@ -282,7 +285,7 @@ BANNER = r"""
 def _print_banner() -> None:
     for line in BANNER.strip().splitlines():
         if "v7.0.0" in line:
-            line = line.replace("v13.0.0-vanguard", _yellow("v13.0.0-vanguard"))
+            line = line.replace("v14.0.0-transcendent", _yellow("v14.0.0-transcendent"))
         if "╔" in line or "╚" in line or "║" in line:
             line = _magenta(line) if ("██" in line or "═╗" in line or "═╝" in line) else _blue(line)
         print(line)
@@ -554,7 +557,7 @@ def repl_main(initial_binary: Optional[str] = None) -> None:
             continue
 
         elif cmd == "version":
-            print(f"\n  {_bold('R3V3R53//F0RG3')} {_yellow('v13.0.0-vanguard')}")
+            print(f"\n  {_bold('R3V3R53//F0RG3')} {_yellow('v14.0.0-transcendent')}")
             print(f"  {_dim('47 internal engines · 54 subcommands · pure Python core')}\n")
             continue
 

@@ -1183,10 +1183,50 @@ class GUIWorkbenchHandler(http.server.BaseHTTPRequestHandler):
             self._json_response({
                 "status": "ready",
                 "engine": "R3V3R53//F0RG3",
-                "version": "13.0.0-vanguard",
-                "active_engines": 71,
+                "version": "14.0.0-transcendent",
+                "active_engines": 74,
                 "default_binary": self.default_binary_path,
             })
+            return
+
+        elif path == "/api/force-exec":
+            bin_path = query.get("path", [self.default_binary_path or ""])[0]
+            if not bin_path or not os.path.exists(bin_path):
+                self._json_response({"status": "error", "error": "Invalid binary path"}, status=400)
+                return
+            from reverse_forge.underconstrained_visor_engine import UnderConstrainedMicroVisor
+            with open(bin_path, "rb") as f:
+                data = f.read(1048576)
+            intel = BinaryIntelEngine(data, filepath=bin_path)
+            code_slice, entry_va = CorrelationEngine._resolve_disassembly_slice(data, intel.metadata)
+            v_rep = UnderConstrainedMicroVisor(base_va=entry_va or 0x401000).force_execute_function(code_slice[:512])
+            self._json_response({"status": "ok", "visor_report": asdict(v_rep)})
+            return
+
+        elif path == "/api/decompile-fuse":
+            bin_path = query.get("path", [self.default_binary_path or ""])[0]
+            if not bin_path or not os.path.exists(bin_path):
+                self._json_response({"status": "error", "error": "Invalid binary path"}, status=400)
+                return
+            from reverse_forge.multi_decompiler_fusion_engine import MultiDecompilerFusionEngine
+            with open(bin_path, "rb") as f:
+                data = f.read(1048576)
+            intel = BinaryIntelEngine(data, filepath=bin_path)
+            code_slice, entry_va = CorrelationEngine._resolve_disassembly_slice(data, intel.metadata)
+            f_rep = MultiDecompilerFusionEngine().decompile_with_fusion(code_slice, base_va=entry_va or 0x401000)
+            self._json_response({"status": "ok", "fusion_report": asdict(f_rep)})
+            return
+
+        elif path == "/api/memory-dump":
+            bin_path = query.get("path", [self.default_binary_path or ""])[0]
+            if not bin_path or not os.path.exists(bin_path):
+                self._json_response({"status": "error", "error": "Invalid binary path"}, status=400)
+                return
+            from reverse_forge.live_memory_dump_engine import LiveMemoryAndDumpEngine
+            with open(bin_path, "rb") as f:
+                data = f.read(16 * 1024 * 1024)
+            m_rep = LiveMemoryAndDumpEngine().analyze_dump(data)
+            self._json_response({"status": "ok", "dump_report": asdict(m_rep)})
             return
 
         elif path == "/api/yara":

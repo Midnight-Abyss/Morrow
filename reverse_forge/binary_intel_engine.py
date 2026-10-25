@@ -898,6 +898,44 @@ class BinaryIntelEngine:
                 results=[asdict(pkg)],
             )
 
+        # 4c-octies. Under-Constrained Force-Execution Visor query
+        if any(w in ql for w in ("force-exec", "under-constrained", "visor", "auto-page", "all paths")):
+            from reverse_forge.underconstrained_visor_engine import UnderConstrainedMicroVisor
+            code_slice, entry_va = CorrelationEngine._resolve_disassembly_slice(self.binary_bytes, self.metadata)
+            v_rep = UnderConstrainedMicroVisor(base_va=entry_va or 0x401000).force_execute_function(code_slice[:512])
+            return SmartQueryAnswer(
+                query=q,
+                intent_classified="UNDERCONSTRAINED_FORCE_EXECUTION",
+                summary_answer=f"Explored {v_rep.total_paths_explored} branch path(s) with {v_rep.auto_paged_faults_recovered} auto-paged fault recovery(s).",
+                total_matches=v_rep.total_paths_explored,
+                results=[asdict(v_rep)],
+            )
+
+        # 4c-novies. Multi-Decompiler AST Fusion query
+        if any(w in ql for w in ("fuse", "consensus", "multi-decompile")):
+            from reverse_forge.multi_decompiler_fusion_engine import MultiDecompilerFusionEngine
+            code_slice, entry_va = CorrelationEngine._resolve_disassembly_slice(self.binary_bytes, self.metadata)
+            f_rep = MultiDecompilerFusionEngine().decompile_with_fusion(code_slice, base_va=entry_va or 0x401000)
+            return SmartQueryAnswer(
+                query=q,
+                intent_classified="MULTI_DECOMPILER_CONSENSUS_FUSION",
+                summary_answer=f"Fused consensus C (backend: {f_rep.winning_backend}, confidence: {f_rep.consensus_confidence}).",
+                total_matches=1,
+                results=[asdict(f_rep)],
+            )
+
+        # 4c-decies. Memory Dump / MDMP / Core Dump Forensics query
+        if any(w in ql for w in ("mdmp", "minidump", "core dump", "memory dump", "unmap")):
+            from reverse_forge.live_memory_dump_engine import LiveMemoryAndDumpEngine
+            m_rep = LiveMemoryAndDumpEngine().analyze_dump(self.binary_bytes)
+            return SmartQueryAnswer(
+                query=q,
+                intent_classified="MEMORY_DUMP_FORENSICS",
+                summary_answer=f"Dump Format: {m_rep.dump_format} ({len(m_rep.streams_or_segments)} stream(s), unmapped_pe_fixed={m_rep.unmapped_pe_fixed}).",
+                total_matches=1,
+                results=[asdict(m_rep)],
+            )
+
         # 4d. Direct Syscalls query
         if "syscall" in ql:
             from reverse_forge.syscall_struct_engine import SyscallAndStructEngine
