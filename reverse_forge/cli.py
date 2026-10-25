@@ -545,6 +545,16 @@ def main():
     md_p.add_argument("--input", "-i", required=True, help="Target minidump, core dump, or memory-dumped PE")
     md_p.add_argument("--output", "-o", help="Optional path to write JSON memory dump forensics report")
 
+    # rust-bench (Phase 86-90: Zero-Copy Native Rust / C-ABI Core & Ghidra P-Code Benchmark)
+    rb_p = subparsers.add_parser("rust-bench", help="Benchmark compiled zero-copy Rust/C-ABI core vs Python and run Ghidra P-Code SSA")
+    rb_p.add_argument("--size", type=int, default=524288, help="Buffer size in bytes to benchmark")
+    rb_p.add_argument("--output", "-o", help="Optional path to write JSON benchmark report")
+
+    # rust-decompile (Phase 86-90: Native Rust Ghidra P-Code & Heritage SSA Decompiler)
+    rd_p = subparsers.add_parser("rust-decompile", help="Decompile binary using the native Rust Ghidra P-Code & Heritage SSA engine")
+    rd_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
+    rd_p.add_argument("--output", "-o", help="Optional path to write JSON P-Code decompilation report")
+
     args = parser.parse_args()
     installer = ToolchainInstaller()
 
@@ -969,11 +979,11 @@ def main():
             "IndirectJumpTableResolver", "PDBSymbolEngine", "StructLayoutRecoveryEngine",
             "FLIRTRuntimeEngine", "GDBRSPClient", "VirtualizedCanvasEngine",
             "RecursiveDescentDisassembler", "GoRustReconstructor", "ForgeScriptingWorkspace",
-            "UnifiedDecompilerPipeline", "BinaryVulnerabilityScannerEngine", "BytecodeManagedEngine", "DeterministicCPUEmulator", "ABIAndStackFrameEngine", "ConfigAndCryptoExtractorEngine", "ArchiveContainerTriageEngine", "YaraSigmaIOCGenerator", "Tier2BridgeExporter", "UnderConstrainedMicroVisor", "MultiDecompilerFusionEngine", "LiveMemoryAndDumpEngine",
+            "UnifiedDecompilerPipeline", "BinaryVulnerabilityScannerEngine", "BytecodeManagedEngine", "DeterministicCPUEmulator", "ABIAndStackFrameEngine", "ConfigAndCryptoExtractorEngine", "ArchiveContainerTriageEngine", "YaraSigmaIOCGenerator", "Tier2BridgeExporter", "UnderConstrainedMicroVisor", "MultiDecompilerFusionEngine", "LiveMemoryAndDumpEngine", "NativeRustAccelerator",
         ]
         report = {
-            "version": "14.0.0-transcendent",
-            "phases_implemented": 85,
+            "version": "15.0.0-rust-titan",
+            "phases_implemented": 90,
             "internal_engines_count": len(internal_engines),
             "internal_engines_status": "ALL_READY",
             "external_toolchains": {
@@ -1676,6 +1686,29 @@ def main():
             data = f.read()
         rep = LiveMemoryAndDumpEngine().analyze_dump(data)
         _write_or_print(asdict(rep), args.output, "Memory Dump & In-Memory PE Forensics")
+
+    elif args.command == "rust-bench":
+        from dataclasses import asdict
+        from reverse_forge.native_rust_bridge import NativeRustAccelerator
+        rep = NativeRustAccelerator.benchmark_rust_vs_python(args.size)
+        _write_or_print(asdict(rep), args.output, "Native Rust / C-ABI Zero-Copy Benchmark")
+
+    elif args.command == "rust-decompile":
+        _require_existing_file(args.input)
+        from reverse_forge.native_rust_bridge import NativeRustAccelerator
+        with open(args.input, "rb") as f:
+            data = f.read()
+        ce = CorrelationEngine()
+        fmt = ce.identify_format(data)
+        meta = (
+            PEAnalyzer(data).analyze() if fmt == "PE"
+            else (ELFAnalyzer(data).analyze() if fmt == "ELF"
+                  else (MachOAnalyzer(data).analyze() if fmt == "Mach-O" else {}))
+        )
+        code_slice, entry_va = CorrelationEngine._resolve_disassembly_slice(data, meta)
+        c_out = NativeRustAccelerator.native_ghidra_pcode_decompile(code_slice[:512], base_va=entry_va or 0x401000)
+        v_out = NativeRustAccelerator.native_visor_exec(code_slice[:512], base_va=entry_va or 0x401000)
+        _write_or_print({"pcode_decompiled_c": c_out, "visor_execution": v_out}, args.output, "Native Rust Ghidra P-Code Decompilation")
 
 
 if __name__ == "__main__":

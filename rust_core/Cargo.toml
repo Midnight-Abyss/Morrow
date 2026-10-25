@@ -1,0 +1,23 @@
+[package]
+name = "reverse-forge-core"
+version = "15.0.0"
+edition = "2021"
+authors = ["R3V3R53//F0RG3 Architecture Team"]
+description = "Zero-copy, low-memory native Rust reverse-engineering core implementing Ghidra P-Code/Heritage SSA decompilation, PE/ELF/Mach-O/DEX/WASM zero-copy parsing, multi-arch disassembly, and under-constrained micro-visor execution."
+license = "GPL-3.0-only"
+
+[lib]
+name = "reverse_forge_core"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "reverse-forge-rs"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

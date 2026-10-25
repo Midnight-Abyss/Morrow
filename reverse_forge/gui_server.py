@@ -1183,10 +1183,16 @@ class GUIWorkbenchHandler(http.server.BaseHTTPRequestHandler):
             self._json_response({
                 "status": "ready",
                 "engine": "R3V3R53//F0RG3",
-                "version": "14.0.0-transcendent",
-                "active_engines": 74,
+                "version": "15.0.0-rust-titan",
+                "active_engines": 75,
                 "default_binary": self.default_binary_path,
             })
+            return
+
+        elif path == "/api/rust-bench":
+            from reverse_forge.native_rust_bridge import NativeRustAccelerator
+            rep = NativeRustAccelerator.benchmark_rust_vs_python(262144)
+            self._json_response({"status": "ok", "rust_benchmark": asdict(rep)})
             return
 
         elif path == "/api/force-exec":

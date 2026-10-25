@@ -130,7 +130,7 @@ class TestPhase79To80TEBPEBEmulatorWebAndVanguardCLI(unittest.TestCase):
             capture_output=True, text=True, check=True,
         )
         doc = json.loads(doc_proc.stdout)
-        self.assertIn(doc["version"], ("13.0.0-vanguard", "14.0.0-transcendent"))
+        self.assertIn(doc["version"], ("13.0.0-vanguard", "14.0.0-transcendent", "15.0.0-rust-titan"))
         self.assertGreaterEqual(doc["phases_implemented"], 80)
         self.assertGreaterEqual(doc["internal_engines_count"], 71)
         self.assertEqual(doc["internal_engines_status"], "ALL_READY")

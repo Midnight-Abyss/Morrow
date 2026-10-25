@@ -936,6 +936,18 @@ class BinaryIntelEngine:
                 results=[asdict(m_rep)],
             )
 
+        # 4c-undecies. Native Rust / C-ABI Zero-Copy Core & Ghidra P-Code Decompiler query
+        if any(w in ql for w in ("rust", "pcode", "p-code", "native-bench", "speedup")):
+            from reverse_forge.native_rust_bridge import NativeRustAccelerator
+            b_rep = NativeRustAccelerator.benchmark_rust_vs_python(min(max(len(self.binary_bytes), 65536), 524288))
+            return SmartQueryAnswer(
+                query=q,
+                intent_classified="NATIVE_RUST_PCODE_ACCELERATOR",
+                summary_answer=f"Native Rust/C-ABI Core active ({b_rep.compiler_used}): {b_rep.speedup_multiplier}x speedup ({b_rep.native_rust_time_ms} ms vs {b_rep.pure_python_time_ms} ms, ~{b_rep.estimated_native_rss_kb} KB RSS).",
+                total_matches=1,
+                results=[asdict(b_rep)],
+            )
+
         # 4d. Direct Syscalls query
         if "syscall" in ql:
             from reverse_forge.syscall_struct_engine import SyscallAndStructEngine
