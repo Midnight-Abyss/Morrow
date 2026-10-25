@@ -488,6 +488,11 @@ def main():
     df_p.add_argument("--arch", default="x64", choices=["x86", "x64", "arm64", "riscv"], help="Target architecture")
     df_p.add_argument("--output", "-o", help="Optional path to write JSON unified decompilation report")
 
+    # vuln-scan (Phase 68: Automated CWE Vulnerability & Exploit Primitive Scanner)
+    vs_p = subparsers.add_parser("vuln-scan", help="Scan binary for CWE memory-corruption & logic vulnerabilities")
+    vs_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
+    vs_p.add_argument("--output", "-o", help="Optional path to write JSON vulnerability scan report")
+
     args = parser.parse_args()
     installer = ToolchainInstaller()
 
@@ -911,11 +916,11 @@ def main():
             "IndirectJumpTableResolver", "PDBSymbolEngine", "StructLayoutRecoveryEngine",
             "FLIRTRuntimeEngine", "GDBRSPClient", "VirtualizedCanvasEngine",
             "RecursiveDescentDisassembler", "GoRustReconstructor", "ForgeScriptingWorkspace",
-            "UnifiedDecompilerPipeline",
+            "UnifiedDecompilerPipeline", "BinaryVulnerabilityScannerEngine",
         ]
         report = {
-            "version": "10.0.0-zenith",
-            "phases_implemented": 65,
+            "version": "11.0.0-eternal",
+            "phases_implemented": 70,
             "internal_engines_count": len(internal_engines),
             "internal_engines_status": "ALL_READY",
             "external_toolchains": {
@@ -1475,6 +1480,18 @@ def main():
         code_slice, entry_va = CorrelationEngine._resolve_disassembly_slice(data, meta)
         res = UnifiedDecompilerPipeline(arch=args.arch).decompile_function_bytes(code_slice, base_va=entry_va or 0x401000)
         _write_or_print(asdict(res), args.output, "Unified 8-Pass Decompilation")
+
+    elif args.command == "vuln-scan":
+        _require_existing_file(args.input)
+        from reverse_forge.binary_intel_engine import BinaryIntelEngine
+        with open(args.input, "rb") as f:
+            data = f.read()
+        dos = BinaryIntelEngine(data, filepath=args.input).get_full_dossier()
+        _write_or_print({
+            "vulnerabilities_count": dos.get("vulnerabilities_count", 0),
+            "risk_rating": dos.get("vulnerability_risk_rating", "CLEAN"),
+            "vulnerabilities": dos.get("vulnerabilities", []),
+        }, args.output, "Automated CWE Vulnerability Scan")
 
 
 if __name__ == "__main__":

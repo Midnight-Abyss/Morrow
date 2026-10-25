@@ -1,15 +1,16 @@
 """
-R3V3R53//F0RG3 — Phase 62: Unified 8-Pass End-to-End Decompilation Pipeline
-Unifies all siloed disassembly, lifting, SSA optimization, deobfuscation, control-flow
-structuring, FLIRT de-stripping, and struct-offset recovery engines into a single cohesive
-pipeline (`UnifiedDecompilerPipeline`):
+R3V3R53//F0RG3 — Phase 62 & Phase 67: Unified 8-Pass End-to-End Decompilation Pipeline
+Unifies all siloed disassembly, lifting, multi-block SSA optimization, deobfuscation,
+control-flow structuring, FLIRT de-stripping, and struct-offset recovery engines into a
+single cohesive pipeline (`UnifiedDecompilerPipeline`):
   Pass 1: Pure-Python Recursive-Descent Disassembly (`RecursiveDescentDisassembler`)
   Pass 2: Indirect Jump-Table & Multi-Target Switch Resolution (`IndirectJumpTableResolver`)
   Pass 3: FLIRT Compiler Runtime Library De-Stripping (`FLIRTRuntimeEngine`)
   Pass 4: Cross-Architecture Unified IL Lifting (`UnifiedILLifter`)
-  Pass 5: Cytron SSA Construction, Constant Folding, Copy Prop & DSE (`SSALifterAndOptimizer`)
+  Pass 5: Multi-Block Cytron SSA Construction, Constant Folding, Copy Prop & DSE (`SSALifterAndOptimizer`)
   Pass 6: Mixed Boolean-Arithmetic (MBA) Simplification & OLLVM Unflattening (`DeobfuscationEngine`)
   Pass 7: Post-Dominator Pattern-Independent Region Structuring (`ControlFlowRegionStructurer`)
+          with inline `switch (reg) { case ... }` AST splicing
   Pass 8: Pointer-Offset Struct Layout Inference & `ptr->field_XX` AST Rewriting (`StructLayoutRecoveryEngine`)
 """
 
@@ -49,11 +50,19 @@ class UnifiedDecompilationResult:
 class UnifiedDecompilerPipeline:
     """
     Executes the full 8-stage sovereign decompilation pipeline over raw code bytes,
-    connecting every static analysis and structuring pass end-to-end.
+    connecting every static analysis, multi-block SSA, and structuring pass end-to-end.
     """
 
     def __init__(self, arch: str = "x64"):
-        self.arch = arch.lower()
+        raw = str(arch).lower()
+        if "arm64" in raw or "aarch64" in raw:
+            self.arch = "arm64"
+        elif "riscv" in raw:
+            self.arch = "riscv"
+        elif "x86" in raw and "64" not in raw:
+            self.arch = "x86"
+        else:
+            self.arch = "x64"
 
     def decompile_function_bytes(
         self,
@@ -62,7 +71,7 @@ class UnifiedDecompilerPipeline:
         func_name: str = "entry_main",
         symbol_renames: Optional[Dict[str, str]] = None,
     ) -> UnifiedDecompilationResult:
-        # Pass 1: Recursive-Descent Disassembly
+        # Pass 1: Recursive-Descent Disassembly (with full ModR/M+SIB+disp memory decoding)
         disasm = RecursiveDescentDisassembler(arch=self.arch)
         decoded_map = disasm.disassemble_recursive(code_bytes[:4096], base_va=base_va)
         if not decoded_map:
@@ -84,41 +93,81 @@ class UnifiedDecompilerPipeline:
         if flirt_hits and flirt_hits[0].file_offset == 0 and func_name == "entry_main":
             func_name = flirt_hits[0].symbol_name
 
-        # Pass 4 & 5: Lift to UnifiedIL & Optimize via Cytron SSA
-        lifter = UnifiedILLifter(target_arch=self.arch if self.arch in ("x86", "x64", "arm64", "mips") else "x64")
-        parsed_for_uil = [
-            (mn, [p.strip() for p in ops.split(",") if p.strip()])
-            for _, mn, ops in ins_tuples
-        ]
-        uil_insns = lifter.lift_block(parsed_for_uil)
-        ssa_opt = SSALifterAndOptimizer()
-        ssa_rep = ssa_opt.optimize_ssa_blocks({0: SSABasicBlock(block_id=0, instructions=uil_insns)}, entry_id=0)
-
-        # Pass 6 & 7: Build CFG, Attach Jump Tables, Unflatten OLLVM, and Structure Regions (Goto-Free)
+        # Build Control-Flow Graph and attach resolved Jump Tables
         m_decomp = MicroDecompilerEngine()
         cfg = m_decomp.build_cfg(ins_tuples)
         cfg = jt_resolver.attach_jump_tables_to_cfg(cfg, j_tables)
+
+        # Pass 4 & 5: Multi-Block UnifiedIL Lifting & Cytron SSA Optimization across real CFG blocks
+        lifter = UnifiedILLifter(target_arch=self.arch if self.arch in ("x86", "x64", "arm64", "mips") else "x64")
+        ssa_blocks: Dict[int, SSABasicBlock] = {}
+        sorted_addrs = sorted(cfg.keys()) if cfg else [base_va]
+        addr_to_id = {addr: idx for idx, addr in enumerate(sorted_addrs)}
+
+        if cfg:
+            for b_addr, blk in sorted(cfg.items()):
+                b_id = addr_to_id[b_addr]
+                parsed_b = [
+                    (mn, [p.strip() for p in ops.split(",") if p.strip()])
+                    for _, mn, ops in blk.instructions
+                ]
+                b_uil = lifter.lift_block(parsed_b)
+                ssa_blocks[b_id] = SSABasicBlock(
+                    block_id=b_id,
+                    instructions=b_uil,
+                    predecessors=[addr_to_id[p] for p in blk.predecessors if p in addr_to_id],
+                    successors=[addr_to_id[s] for s in blk.successors if s in addr_to_id],
+                )
+        else:
+            parsed_for_uil = [
+                (mn, [p.strip() for p in ops.split(",") if p.strip()])
+                for _, mn, ops in ins_tuples
+            ]
+            ssa_blocks[0] = SSABasicBlock(block_id=0, instructions=lifter.lift_block(parsed_for_uil))
+
+        ssa_opt = SSALifterAndOptimizer()
+        ssa_rep = ssa_opt.optimize_ssa_blocks(ssa_blocks, entry_id=0)
+
+        # Pass 6 & 7: Unflatten OLLVM and Structure Regions (Goto-Free)
         unflat = DeobfuscationEngine().unflatten_ollvm_cfg(cfg)
         struct_rep = ControlFlowRegionStructurer().structure_cfg(unflat.blocks, func_name=func_name)
 
         # Pass 8: Struct Layout Inference & Pointer-Offset AST Rewriting (`ptr->field_XX`)
-        inferred_structs, rewritten_c = StructLayoutRecoveryEngine().recover_structs_from_code(
+        asm_and_c_lines = [f"{m} {o}".strip() for _, m, o in ins_tuples] + struct_rep.structured_c.splitlines()
+        inferred_structs, _ = StructLayoutRecoveryEngine().recover_structs_from_code(
+            asm_and_c_lines,
+            func_addr=base_va,
+        )
+        _, rewritten_c = StructLayoutRecoveryEngine().recover_structs_from_code(
             struct_rep.structured_c,
             func_addr=base_va,
         )
 
-        # Prepend inferred typedefs and any resolved switch blocks
-        header_parts: List[str] = []
-        for st in inferred_structs:
-            header_parts.append(st.c_typedef)
-        for jt in j_tables:
-            header_parts.append(f"/* Resolved Switch Table @ {hex(jt.jump_instruction_va)} ({jt.num_cases} cases) */")
+        # Splice any resolved switch-case C blocks directly before the final closing brace of the function
+        if j_tables:
+            switch_blocks_str = "\n".join(
+                "\n".join("    " + ln for ln in jt.reconstructed_switch_c.splitlines())
+                for jt in j_tables
+            )
+            rbrace_idx = rewritten_c.rfind("}")
+            if rbrace_idx != -1:
+                rewritten_c = (
+                    rewritten_c[:rbrace_idx]
+                    + f"    /* Resolved Indirect Jump Table(s) ({len(j_tables)}) */\n"
+                    + switch_blocks_str
+                    + "\n"
+                    + rewritten_c[rbrace_idx:]
+                )
 
+        header_parts: List[str] = [st.c_typedef for st in inferred_structs]
         full_c = ("\n\n".join(header_parts) + "\n\n" + rewritten_c).strip() if header_parts else rewritten_c
 
         if symbol_renames:
             for a_hex, new_sym in symbol_renames.items():
-                full_c = full_c.replace(f"sub_{a_hex.lower().lstrip('0x')}", new_sym)
+                norm_no_0x = a_hex.lower().lstrip("0x")
+                full_c = full_c.replace(f"sub_{norm_no_0x}", new_sym)
+                if a_hex.lower() == hex(base_va).lower():
+                    full_c = full_c.replace(f"int64_t {func_name}(", f"int64_t {new_sym}(")
 
         # Serialize CFG blocks with hierarchical coordinates for live Web/Desktop rendering
         cfg_blocks_out: List[Dict[str, Any]] = []

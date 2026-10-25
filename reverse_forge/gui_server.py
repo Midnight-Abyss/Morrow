@@ -409,6 +409,8 @@ footer {
   <div class="toolbar-group">
     <button class="btn" onclick="promptRenameSymbol()"><span>✏ Rename Symbol</span> <kbd>N</kbd></button>
     <button class="btn" onclick="promptAddComment()"><span>💬 Add Comment</span> <kbd>;</kbd></button>
+    <button class="btn" onclick="promptLivePatch()"><span>🩹 Live Patch Binary</span></button>
+    <button class="btn" onclick="runVulnAudit()"><span>🛡 CWE Vuln Scan</span></button>
     <button class="btn" onclick="exportCHeader()"><span>⬇ Export .h Header</span></button>
     <button class="btn" onclick="runFullPipeline()"><span>⚡ Execute 12-Stage Audit</span></button>
   </div>
@@ -847,6 +849,29 @@ function promptAddComment() {
   });
 }
 
+async function promptLivePatch() {
+  if (!appData.currentBinaryPath) return;
+  const off = prompt("Enter file offset to patch (e.g. 0x40):", "0x40");
+  if (!off) return;
+  const op = prompt("Patch operation (nop, invert, ret0, ret1):", "nop");
+  if (!op) return;
+  const r = await fetch(`/api/patch?path=${encodeURIComponent(appData.currentBinaryPath)}`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({offset: off, operation: op})
+  });
+  const d = await r.json();
+  if (d.status === "ok" && d.patched_path) {
+    loadBinaryFromServer(d.patched_path);
+  }
+}
+
+async function runVulnAudit() {
+  if (!appData.currentBinaryPath) return;
+  document.getElementById("smart-query-input").value = "vulnerabilities";
+  await runSmartQuery();
+}
+
 function exportCHeader() {
   window.open('/api/export-header', '_blank');
 }
@@ -1012,6 +1037,7 @@ class GUIWorkbenchHandler(http.server.BaseHTTPRequestHandler):
 
     default_binary_path: Optional[str] = None
     project_db: ProjectWorkspaceDB = ProjectWorkspaceDB()
+    active_debugger: Any = None
     MAX_UPLOAD_BYTES: int = 32 * 1024 * 1024
 
     def log_message(self, format: str, *args: Any) -> None:
@@ -1074,6 +1100,46 @@ class GUIWorkbenchHandler(http.server.BaseHTTPRequestHandler):
                 self._json_response({"status": "error", "error": str(e)}, status=400)
                 return
 
+        elif path == "/api/patch":
+            bin_path = query.get("path", [self.default_binary_path or ""])[0]
+            if not bin_path or not os.path.exists(bin_path):
+                self._json_response({"status": "error", "error": "Invalid binary path"}, status=400)
+                return
+            try:
+                from reverse_forge.binary_patcher import BinaryPatcherEngine
+                payload = json.loads(raw_body.decode("utf-8"))
+                off_s = str(payload.get("offset", "0x0"))
+                file_off = int(off_s, 16) if off_s.lower().startswith("0x") else int(off_s, 10)
+                op = str(payload.get("operation", "nop")).lower()
+                with open(bin_path, "rb") as f:
+                    orig_data = f.read(self.MAX_UPLOAD_BYTES)
+                patcher = BinaryPatcherEngine(orig_data)
+                if op == "nop":
+                    tx = patcher.nop_range(file_off, int(payload.get("length", 1)))
+                elif op == "invert":
+                    tx = patcher.invert_conditional_branch(file_off)
+                elif op == "ret0":
+                    tx = patcher.patch_function_return(file_off, return_value=0)
+                elif op == "ret1":
+                    tx = patcher.patch_function_return(file_off, return_value=1)
+                else:
+                    raw_hex = str(payload.get("hex_bytes", "90"))
+                    tx = patcher.apply_raw_patch(file_off, bytes.fromhex(raw_hex), description="Web UI patch")
+                patch_dir = os.path.join(tempfile.gettempdir(), "reverse_forge_uploads")
+                os.makedirs(patch_dir, exist_ok=True)
+                patched_path = os.path.join(patch_dir, "patched_" + os.path.basename(bin_path))
+                summary = patcher.save_patched_binary(patched_path)
+                self._json_response({
+                    "status": "ok",
+                    "patched_path": patched_path,
+                    "transaction": asdict(tx),
+                    "summary": asdict(summary),
+                })
+                return
+            except Exception as e:
+                self._json_response({"status": "error", "error": str(e)}, status=400)
+                return
+
         self._json_response({"error": "Endpoint not found"}, status=404)
 
     def do_GET(self) -> None:
@@ -1096,9 +1162,26 @@ class GUIWorkbenchHandler(http.server.BaseHTTPRequestHandler):
             self._json_response({
                 "status": "ready",
                 "engine": "R3V3R53//F0RG3",
-                "version": "10.0.0-zenith",
-                "active_engines": 63,
+                "version": "11.0.0-eternal",
+                "active_engines": 64,
                 "default_binary": self.default_binary_path,
+            })
+            return
+
+        elif path == "/api/vulns":
+            bin_path = query.get("path", [self.default_binary_path or ""])[0]
+            if not bin_path or not os.path.exists(bin_path):
+                self._json_response({"status": "error", "error": "Invalid binary path"}, status=400)
+                return
+            with open(bin_path, "rb") as f:
+                data = f.read(4 * 1024 * 1024)
+            intel = BinaryIntelEngine(data, filepath=bin_path)
+            dos = intel.get_full_dossier()
+            self._json_response({
+                "status": "ok",
+                "vulnerabilities_count": dos.get("vulnerabilities_count", 0),
+                "risk_rating": dos.get("vulnerability_risk_rating", "CLEAN"),
+                "vulnerabilities": dos.get("vulnerabilities", []),
             })
             return
 
@@ -1242,8 +1325,10 @@ class GUIWorkbenchHandler(http.server.BaseHTTPRequestHandler):
             from reverse_forge.gdb_rsp_debugger import GDBRSPClient
             action = query.get("action", ["status"])[0]
             addr_s = query.get("addr", ["0x401000"])[0]
-            dbg = GDBRSPClient(simulated=True)
-            dbg.connect()
+            if GUIWorkbenchHandler.active_debugger is None or action == "reset":
+                GUIWorkbenchHandler.active_debugger = GDBRSPClient(simulated=True)
+                GUIWorkbenchHandler.active_debugger.connect()
+            dbg = GUIWorkbenchHandler.active_debugger
             if action == "step":
                 snap = dbg.step_into()
             elif action == "continue":
