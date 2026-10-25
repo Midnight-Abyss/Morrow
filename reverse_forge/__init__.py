@@ -2,5 +2,5 @@
 
 from reverse_forge.scripting_api import open_binary as open, from_bytes, ForgeScriptingWorkspace
 
-__version__ = "9.0.0-sovereign"
+__version__ = "10.0.0-zenith"
 __all__ = ["open", "from_bytes", "ForgeScriptingWorkspace", "__version__"]

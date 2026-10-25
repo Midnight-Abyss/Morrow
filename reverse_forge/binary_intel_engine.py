@@ -631,6 +631,17 @@ class BinaryIntelEngine:
         dfunc = decomp.decompile_raw_bytes(code_slice, base_addr=base_va)
         insns = decomp._fallback_decode_x86(code_slice[:256], base_va)
         structured = decomp.decompile_structured(insns, func_name="entry_main")
+        from reverse_forge.unified_decompiler_pipeline import UnifiedDecompilerPipeline
+        uni_res = UnifiedDecompilerPipeline().decompile_function_bytes(code_slice, base_va=base_va)
+        hex_rows = []
+        for r_idx in range(min(32, (len(self.binary_bytes) + 15) // 16)):
+            off = r_idx * 16
+            chunk = self.binary_bytes[off : off + 16]
+            hex_rows.append({
+                "offset": f"0x{off:08x}",
+                "bytes": [f"{b:02X}" for b in chunk],
+                "ascii": "".join(chr(b) if 0x20 <= b <= 0x7E else "." for b in chunk),
+            })
 
         return {
             "artifact": os.path.abspath(self.filepath) if os.path.exists(self.filepath) else self.filepath,
@@ -656,6 +667,9 @@ class BinaryIntelEngine:
             "top_xrefs": [asdict(x) for x in xrefs],
             "decompiled_entry_c": dfunc.c_source,
             "structured_goto_free_c": structured.structured_c,
+            "unified_decompiled_c": uni_res.final_c_code,
+            "cfg_blocks": uni_res.cfg_blocks,
+            "hex_rows": hex_rows,
             "compiler_packer_profile": asdict(
                 __import__("reverse_forge.compiler_packer_profiler", fromlist=["CompilerPackerProfiler"])
                 .CompilerPackerProfiler()

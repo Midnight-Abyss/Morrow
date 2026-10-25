@@ -482,6 +482,12 @@ def main():
     gr_p.add_argument("--input", "-i", required=True, help="Target Go or Rust binary artifact")
     gr_p.add_argument("--output", "-o", help="Optional path to write JSON Go/Rust reconstruction report")
 
+    # decompile-full (Phase 62: Unified 8-Pass End-to-End Decompilation Pipeline)
+    df_p = subparsers.add_parser("decompile-full", help="Run the unified 8-pass decompilation pipeline (RecursiveDisasm -> JumpTable -> FLIRT -> UIL -> SSA -> MBA -> Region -> Struct)")
+    df_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
+    df_p.add_argument("--arch", default="x64", choices=["x86", "x64", "arm64", "riscv"], help="Target architecture")
+    df_p.add_argument("--output", "-o", help="Optional path to write JSON unified decompilation report")
+
     args = parser.parse_args()
     installer = ToolchainInstaller()
 
@@ -905,10 +911,11 @@ def main():
             "IndirectJumpTableResolver", "PDBSymbolEngine", "StructLayoutRecoveryEngine",
             "FLIRTRuntimeEngine", "GDBRSPClient", "VirtualizedCanvasEngine",
             "RecursiveDescentDisassembler", "GoRustReconstructor", "ForgeScriptingWorkspace",
+            "UnifiedDecompilerPipeline",
         ]
         report = {
-            "version": "9.0.0-sovereign",
-            "phases_implemented": 60,
+            "version": "10.0.0-zenith",
+            "phases_implemented": 65,
             "internal_engines_count": len(internal_engines),
             "internal_engines_status": "ALL_READY",
             "external_toolchains": {
@@ -1451,6 +1458,23 @@ def main():
         go_rep = rec.parse_go_pclntab(data)
         rust_rep = rec.reconstruct_rust_metadata(data)
         _write_or_print({"go_pclntab": asdict(go_rep), "rust_metadata": asdict(rust_rep)}, args.output, "Go & Rust Semantic Reconstruction")
+
+    elif args.command == "decompile-full":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.unified_decompiler_pipeline import UnifiedDecompilerPipeline
+        with open(args.input, "rb") as f:
+            data = f.read()
+        ce = CorrelationEngine()
+        fmt = ce.identify_format(data)
+        meta = (
+            PEAnalyzer(data).analyze() if fmt == "PE"
+            else (ELFAnalyzer(data).analyze() if fmt == "ELF"
+                  else (MachOAnalyzer(data).analyze() if fmt == "Mach-O" else {}))
+        )
+        code_slice, entry_va = CorrelationEngine._resolve_disassembly_slice(data, meta)
+        res = UnifiedDecompilerPipeline(arch=args.arch).decompile_function_bytes(code_slice, base_va=entry_va or 0x401000)
+        _write_or_print(asdict(res), args.output, "Unified 8-Pass Decompilation")
 
 
 if __name__ == "__main__":
