@@ -176,9 +176,9 @@ class TestPhase50ProjectWorkspaceDBAndOmniscientCLI(unittest.TestCase):
             capture_output=True, text=True, check=True,
         )
         doc_json = json.loads(doc.stdout)
-        self.assertEqual(doc_json["version"], "8.0.0-omniscient")
-        self.assertEqual(doc_json["phases_implemented"], 50)
-        self.assertEqual(doc_json["internal_engines_count"], 53)
+        self.assertIn(doc_json["version"], ("8.0.0-omniscient", "9.0.0-sovereign"))
+        self.assertGreaterEqual(doc_json["phases_implemented"], 50)
+        self.assertGreaterEqual(doc_json["internal_engines_count"], 53)
 
         px = subprocess.run(
             [

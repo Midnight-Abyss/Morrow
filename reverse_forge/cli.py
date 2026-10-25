@@ -437,6 +437,51 @@ def main():
     px_p.add_argument("--comment", action="append", default=[], help="Comment mapping ADDR=TEXT (e.g. '0x401000=Entry loop')")
     px_p.add_argument("--output", "-o", help="Optional path to write exported artifact")
 
+    # jump-tables (Phase 51: Indirect Jump Table & Multi-Target Switch Resolver)
+    jt_p = subparsers.add_parser("jump-tables", help="Resolve indirect switch jump tables via backward microcode slicing")
+    jt_p.add_argument("--asm", required=True, help="Semicolon-separated assembly stream containing indirect jmp")
+    jt_p.add_argument("--output", "-o", help="Optional path to write JSON jump table report")
+
+    # pdb-parse (Phase 52: Automated Microsoft PDB & CodeView RSDS Symbol Server Engine)
+    pdb_p = subparsers.add_parser("pdb-parse", help="Extract PE CodeView RSDS debug records, Symbol Server URLs, or parse MSF v7 PDB files")
+    pdb_p.add_argument("--input", "-i", required=True, help="Target PE binary or .pdb file")
+    pdb_p.add_argument("--output", "-o", help="Optional path to write JSON PDB/RSDS report")
+
+    # struct-infer (Phase 53: Struct Layout Inference & Pointer Offset Recovery Engine)
+    si_p = subparsers.add_parser("struct-infer", help="Infer C struct layouts from pointer offset dereferences and rewrite AST")
+    si_p.add_argument("--code", required=True, help="Decompiled C or assembly lines containing pointer offsets")
+    si_p.add_argument("--output", "-o", help="Optional path to write JSON struct recovery report")
+
+    # flirt-scan (Phase 54: FLIRT Compiler Runtime Identification & De-Stripping Engine)
+    flr_p = subparsers.add_parser("flirt-scan", help="Identify static CRT and library functions using IDA-compatible FLIRT patterns & CRC-16")
+    flr_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
+    flr_p.add_argument("--output", "-o", help="Optional path to write JSON FLIRT match report")
+
+    # gdb-debug (Phase 55: Native GDB/WinDbg Remote Serial Protocol Dynamic Debugger)
+    gdb_p = subparsers.add_parser("gdb-debug", help="Connect to GDB RSP target (or simulated stub) to inspect registers, breakpoints, and step")
+    gdb_p.add_argument("--host", default="127.0.0.1", help="GDB RSP host")
+    gdb_p.add_argument("--port", type=int, default=1234, help="GDB RSP port")
+    gdb_p.add_argument("--simulated", action="store_true", default=True, help="Use built-in deterministic RSP target simulator")
+    gdb_p.add_argument("--steps", type=int, default=2, help="Number of single-step instructions to execute")
+    gdb_p.add_argument("--output", "-o", help="Optional path to write JSON debugger state snapshot")
+
+    # canvas-cull (Phase 56: High-Performance Virtualized Workbench Quadtree & Multi-LOD Engine)
+    cv_p = subparsers.add_parser("canvas-cull", help="Benchmark Quadtree viewport frustum culling and Multi-LOD serialization")
+    cv_p.add_argument("--nodes", type=int, default=100, help="Number of synthetic CFG nodes to populate")
+    cv_p.add_argument("--zoom", type=float, default=1.0, help="Viewport zoom scale (e.g. 1.0=high, 0.5=medium, 0.2=low)")
+    cv_p.add_argument("--output", "-o", help="Optional path to write JSON viewport frame")
+
+    # recursive-disasm (Phase 57: Pure-Python Table-Driven Recursive Descent Multi-Arch Disassembler)
+    rd_p = subparsers.add_parser("recursive-disasm", help="Run pure-Python table-driven recursive-descent disassembly (x64/ARM64/RISC-V)")
+    rd_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
+    rd_p.add_argument("--arch", default="x64", choices=["x86", "x64", "arm64", "riscv"], help="Target instruction set")
+    rd_p.add_argument("--output", "-o", help="Optional path to write JSON recursive disassembly")
+
+    # go-rust-recover (Phase 58: Go pclntab & Rust v0 Symbol & Panic Reconstructor)
+    gr_p = subparsers.add_parser("go-rust-recover", help="Recover Go runtime.pclntab functions and demangle Rust v0/_ZN symbols")
+    gr_p.add_argument("--input", "-i", required=True, help="Target Go or Rust binary artifact")
+    gr_p.add_argument("--output", "-o", help="Optional path to write JSON Go/Rust reconstruction report")
+
     args = parser.parse_args()
     installer = ToolchainInstaller()
 
@@ -857,10 +902,13 @@ def main():
             "BinaryABBenchmarker", "GUIWorkbenchServer", "BinaryIntelEngine",
             "DesktopAppStudio", "ObfuscatedStringSolver", "CompilerPackerProfiler",
             "SyscallAndStructEngine", "BinaryPatcherEngine", "ProjectWorkspaceDB",
+            "IndirectJumpTableResolver", "PDBSymbolEngine", "StructLayoutRecoveryEngine",
+            "FLIRTRuntimeEngine", "GDBRSPClient", "VirtualizedCanvasEngine",
+            "RecursiveDescentDisassembler", "GoRustReconstructor", "ForgeScriptingWorkspace",
         ]
         report = {
-            "version": "8.0.0-omniscient",
-            "phases_implemented": 50,
+            "version": "9.0.0-sovereign",
+            "phases_implemented": 60,
             "internal_engines_count": len(internal_engines),
             "internal_engines_status": "ALL_READY",
             "external_toolchains": {
@@ -1310,6 +1358,99 @@ def main():
             print(f"[+] Exported {args.format} to {args.output}")
         else:
             print(out_txt)
+
+    elif args.command == "jump-tables":
+        from dataclasses import asdict
+        from reverse_forge.jump_table_resolver import IndirectJumpTableResolver
+        insns = []
+        addr = 0x401000
+        for raw_stmt in args.asm.split(";"):
+            stmt = raw_stmt.strip()
+            if not stmt:
+                continue
+            parts = stmt.split(None, 1)
+            insns.append((addr, parts[0], parts[1].strip() if len(parts) > 1 else ""))
+            addr += 4
+        tables = IndirectJumpTableResolver().resolve_jump_tables_in_stream(insns)
+        _write_or_print({"tables_resolved": len(tables), "tables": [asdict(t) for t in tables]}, args.output, "Indirect Jump Table Resolution")
+
+    elif args.command == "pdb-parse":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.pdb_symbol_engine import PDBSymbolEngine
+        with open(args.input, "rb") as f:
+            data = f.read()
+        eng = PDBSymbolEngine()
+        if data.startswith(eng.MSF7_MAGIC):
+            rep = asdict(eng.parse_pdb_bytes(data))
+        else:
+            rep = asdict(eng.extract_codeview_rsds(data))
+        _write_or_print(rep, args.output, "Microsoft PDB & CodeView RSDS Analysis")
+
+    elif args.command == "struct-infer":
+        from dataclasses import asdict
+        from reverse_forge.struct_recovery_engine import StructLayoutRecoveryEngine
+        lines = [s.strip() for s in args.code.split(";") if s.strip()]
+        structs, rewritten = StructLayoutRecoveryEngine().recover_structs_from_code(lines)
+        _write_or_print({"structs_recovered": len(structs), "structs": [asdict(s) for s in structs], "rewritten_c": rewritten}, args.output, "Struct Layout Recovery")
+
+    elif args.command == "flirt-scan":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.flirt_runtime_engine import FLIRTRuntimeEngine
+        with open(args.input, "rb") as f:
+            data = f.read()
+        matches = FLIRTRuntimeEngine().scan_and_destrip(data)
+        _write_or_print({"matches_count": len(matches), "matches": [asdict(m) for m in matches]}, args.output, "FLIRT Runtime Signature Scan")
+
+    elif args.command == "gdb-debug":
+        from dataclasses import asdict
+        from reverse_forge.gdb_rsp_debugger import GDBRSPClient
+        dbg = GDBRSPClient(host=args.host, port=args.port, simulated=args.simulated)
+        dbg.connect()
+        dbg.set_breakpoint(0x401004, "sw")
+        snap = None
+        for _ in range(max(1, args.steps)):
+            snap = dbg.step_into()
+        dbg.close()
+        _write_or_print(asdict(snap), args.output, "GDB RSP Dynamic Debugger Snapshot")
+
+    elif args.command == "canvas-cull":
+        from reverse_forge.virtualized_canvas_engine import VirtualizedCanvasEngine, GraphNodeBox, ViewportBox
+        vc = VirtualizedCanvasEngine()
+        for i in range(args.nodes):
+            vc.add_node(GraphNodeBox(i, f"sub_{0x401000 + i*16:x}", float((i % 20) * 320), float((i // 20) * 180), 260.0, 120.0, 0.4, ["push rbp", "ret"], []))
+        frame = vc.render_viewport_frame(ViewportBox(0.0, 0.0, 1920.0, 1080.0, zoom_scale=args.zoom))
+        _write_or_print(frame, args.output, "Virtualized Canvas Quadtree Viewport Frame")
+
+    elif args.command == "recursive-disasm":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.recursive_disassembler import RecursiveDescentDisassembler
+        with open(args.input, "rb") as f:
+            data = f.read()
+        ce = CorrelationEngine()
+        fmt = ce.identify_format(data)
+        meta = (
+            PEAnalyzer(data).analyze() if fmt == "PE"
+            else (ELFAnalyzer(data).analyze() if fmt == "ELF"
+                  else (MachOAnalyzer(data).analyze() if fmt == "Mach-O" else {}))
+        )
+        code_slice, entry_va = CorrelationEngine._resolve_disassembly_slice(data, meta)
+        base_va = entry_va or 0x401000
+        ins_map = RecursiveDescentDisassembler(arch=args.arch).disassemble_recursive(code_slice[:4096], base_va=base_va)
+        _write_or_print({"instructions_count": len(ins_map), "instructions": {hex(k): asdict(v) for k, v in ins_map.items()}}, args.output, "Recursive Descent Disassembly")
+
+    elif args.command == "go-rust-recover":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.go_rust_reconstructor import GoRustReconstructor
+        with open(args.input, "rb") as f:
+            data = f.read()
+        rec = GoRustReconstructor()
+        go_rep = rec.parse_go_pclntab(data)
+        rust_rep = rec.reconstruct_rust_metadata(data)
+        _write_or_print({"go_pclntab": asdict(go_rep), "rust_metadata": asdict(rust_rep)}, args.output, "Go & Rust Semantic Reconstruction")
 
 
 if __name__ == "__main__":
