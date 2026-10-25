@@ -29,11 +29,15 @@ use reverse_forge_core::parsers::parse_binary_zero_copy;
 use reverse_forge_core::pcode_ssa::GhidraPcodeDecompiler;
 use reverse_forge_core::scanner::{compute_flirt_crc16, fnv1a_64, scan_builtin_signatures};
 use reverse_forge_core::visor::RustMicroVisor;
+use reverse_forge_core::deobfuscation_floss_mba::deobfuscate_strings_and_crypto;
+use reverse_forge_core::symbols_rtti_golang_rust_pdb::analyze_symbols_rtti_pdb_syscalls;
+use reverse_forge_core::taint_vsa_vuln_scanner::RustTaintVsaVulnEngine;
+use reverse_forge_core::yara_sigma_bridge_containers::synthesize_yara_sigma_and_layer2_bridge;
 
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args.len() < 3 {
-        eprintln!("9R0JE6T-R10T // R3V3R53-F0RG3 Standalone 16-Category Native Rust Suite (v16.0.0-omni-rust)");
+        eprintln!("9R0JE6T-R10T // R3V3R53-F0RG3 Standalone 16-Category Native Rust Suite (v17.0.0-rust-dominion)");
         eprintln!("Usage: {} <all|triage|decompile|visor|bytecode|firmware|pcap|checksec|memory|imhex|diff> <target> [target2_or_pattern]", args[0]);
         process::exit(1);
     }
@@ -83,7 +87,7 @@ fn main() {
 
             println!("{{");
             println!("  \"engine\": \"reverse-forge-rs (16-Category Standalone Native Rust Suite)\",");
-            println!("  \"version\": \"16.0.0-omni-rust\",");
+            println!("  \"version\": \"17.0.0-rust-dominion\",");
             println!("  \"elapsed_microseconds\": {},", elapsed_us);
             println!("  \"format\": \"{}\",", summary.format);
             println!("  \"architecture\": \"{}\",", summary.architecture);
@@ -160,6 +164,34 @@ fn main() {
             for f in fields {
                 println!("0x{:04x}: {} {} = {}", f.offset, f.field_type, f.field_name, f.formatted_value);
             }
+        }
+        "deobfuscate" => {
+            let deob = deobfuscate_strings_and_crypto(&data);
+            println!(
+                "{{\"stack_and_xor_strings\": {}, \"custom_b64_tables\": {}, \"rc4_ksa_hits\": {}}}",
+                deob.stack_and_xor_strings.len(), deob.custom_base64_alphabets.len(), deob.rc4_ksa_offsets.len()
+            );
+        }
+        "symbols" => {
+            let syms = analyze_symbols_rtti_pdb_syscalls(&data, summary.image_base);
+            println!(
+                "{{\"cpp_rtti_classes\": {:?}, \"go_version\": {:?}, \"go_funcs\": {}, \"rust_symbols\": {:?}, \"syscalls\": {}}}",
+                syms.cpp_rtti_classes, syms.go_version_family, syms.go_recovered_functions.len(), syms.demangled_rust_symbols, syms.direct_syscalls.len()
+            );
+        }
+        "vuln-scan" => {
+            let mut v_eng = RustTaintVsaVulnEngine::new();
+            let v_rep = v_eng.audit_binary_and_insns(&data, &[], cfi.rwx_sections_count > 0);
+            println!(
+                "{{\"overall_risk\": \"{}\", \"critical\": {}, \"high\": {}, \"findings_count\": {}}}",
+                v_rep.overall_risk, v_rep.critical_count, v_rep.high_count, v_rep.findings.len()
+            );
+        }
+        "yara-bridge" => {
+            let mut v_eng = RustTaintVsaVulnEngine::new();
+            let v_rep = v_eng.audit_binary_and_insns(&data, &[], cfi.rwx_sections_count > 0);
+            let bundle = synthesize_yara_sigma_and_layer2_bridge(&data, path, fnv, summary.entry_point_va, &v_rep.findings);
+            println!("{}", bundle.yara_rule);
         }
         _ => {
             eprintln!("Unknown command '{}'.", cmd);

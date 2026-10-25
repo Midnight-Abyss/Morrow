@@ -15,9 +15,11 @@
 
 pub mod bytecode_jvm_dex_clr_wasm;
 pub mod checksec_cfi_audit;
+pub mod deobfuscation_floss_mba;
 pub mod diff_diaphora;
 pub mod disasm;
 pub mod firmware_binwalk;
+pub mod ghidra_blockaction_structurer;
 pub mod imhex_patcher;
 pub mod memory_volatility_pesieve;
 pub mod network_pcap_netzob;
@@ -25,7 +27,10 @@ pub mod parsers;
 pub mod pcode_ssa;
 pub mod scanner;
 pub mod symbolic_angr_smt;
+pub mod symbols_rtti_golang_rust_pdb;
+pub mod taint_vsa_vuln_scanner;
 pub mod visor;
+pub mod yara_sigma_bridge_containers;
 
 use std::slice;
 

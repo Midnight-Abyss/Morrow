@@ -1183,8 +1183,8 @@ class GUIWorkbenchHandler(http.server.BaseHTTPRequestHandler):
             self._json_response({
                 "status": "ready",
                 "engine": "R3V3R53//F0RG3",
-                "version": "16.0.0-omni-rust",
-                "active_engines": 78,
+                "version": "17.0.0-rust-dominion",
+                "active_engines": 83,
                 "default_binary": self.default_binary_path,
             })
             return
