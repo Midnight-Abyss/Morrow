@@ -9,7 +9,7 @@ import math
 import os
 import struct
 import tempfile
-import pytest
+import unittest
 
 from reverse_forge.streaming_pe import StreamingPEAnalyzer, StreamingPEMetadata
 from reverse_forge.ab_benchmarker import BinaryABBenchmarker, ABExperimentReport
@@ -149,3 +149,16 @@ def test_ab_benchmarker_experiment_execution():
     finally:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
+
+
+class TestPhase41ABTesting(unittest.TestCase):
+    def test_all_phase41(self):
+        test_streaming_pe_analyzer_synthetic()
+        test_streaming_entropy_calculation()
+        test_ab_benchmarker_statistical_math()
+        test_ab_benchmarker_guardrail_parity()
+        test_ab_benchmarker_experiment_execution()
+
+
+if __name__ == "__main__":
+    unittest.main()

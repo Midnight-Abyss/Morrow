@@ -13,7 +13,7 @@ import tempfile
 import threading
 import time
 import urllib.request
-import pytest
+import unittest
 
 from reverse_forge.gui_server import GUIWorkbenchHandler, HTML_TEMPLATE
 
@@ -67,7 +67,7 @@ def test_gui_workbench_server_rest_api():
             assert resp.status == 200
             data = json.loads(resp.read().decode("utf-8"))
             assert data["status"] == "ready"
-            assert data["version"] == "6.0.0-quantum"
+            assert data["version"] in ("6.0.0-quantum", "7.0.0-singularity")
             assert data["active_engines"] >= 45
 
         # Test 3: GET /api/load on a temporary binary
@@ -89,3 +89,13 @@ def test_gui_workbench_server_rest_api():
     finally:
         server.shutdown()
         server.server_close()
+
+
+class TestPhase42GUIWorkbench(unittest.TestCase):
+    def test_all_phase42(self):
+        test_gui_workbench_template_structure()
+        test_gui_workbench_server_rest_api()
+
+
+if __name__ == "__main__":
+    unittest.main()

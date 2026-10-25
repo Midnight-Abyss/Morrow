@@ -1,30 +1,32 @@
 """
-R3V3R53//F0RG3  Interactive REPL — Cross-Platform TUI
-=====================================================
-A polished, Claude-Code/Codex-style interactive shell wrapping all 46+
-subcommands of the reverse_forge CLI.
+R3V3R53//F0RG3  Interactive REPL — Stateful Cross-Platform TUI Workbench (v7.0)
+===============================================================================
+A polished, stateful interactive reverse-engineering shell wrapping all 54
+subcommands of the reverse_forge CLI plus instant target-aware workspace commands:
+  - `load <file>` / `use <file>` — Load a binary once into the session context
+  - `info` / `dossier`           — Display unified executive & technical binary dossier
+  - `ask <query>`                — Query the binary naturally ("network", "crypto", "urls", "0x401000")
+  - `caps` / `capabilities`      — Display CAPA-style behavioral capabilities & MITRE ATT&CK matrix
+  - `xrefs`                      — Display CALL, JMP, and RIP-relative string cross-references
+  - `inspect <offset_or_va>`     — Run ImHex-style 14-format Data Inspector at any address
+  - `find <pattern>`             — Search ASCII, UTF-16LE, or wildcard hex byte patterns
+  - Automatic `-i <loaded_file>` injection when running any CLI subcommand without `-i`!
 
 Zero extra dependencies — pure stdlib (readline + shlex + textwrap + os).
-Runs on Windows (pyreadline3/pyreadline fallback), Linux, macOS.
 """
 
 from __future__ import annotations
 
+from dataclasses import asdict
 import os
 import sys
 import shlex
 import shutil
-import textwrap
 import time
 import json
 import threading
-import io
-from contextlib import redirect_stdout, redirect_stderr
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
-# ---------------------------------------------------------------------------
-# ANSI colour helpers (auto-disabled on dumb terminals)
-# ---------------------------------------------------------------------------
 _FORCE_COLOR = os.environ.get("FORCE_COLOR", "")
 _NO_COLOR = os.environ.get("NO_COLOR", "")
 
@@ -41,7 +43,6 @@ def _supports_ansi() -> bool:
             handle = k32.GetStdHandle(-11)
             mode = ctypes.c_ulong()
             k32.GetConsoleMode(handle, ctypes.byref(mode))
-            # Enable VIRTUAL_TERMINAL_PROCESSING
             k32.SetConsoleMode(handle, mode.value | 0x0004)
             return True
         except Exception:
@@ -56,28 +57,16 @@ def _c(code: str, text: str) -> str:
     return f"\033[{code}m{text}\033[0m" if _ANSI else text
 
 
-# Colour shortcuts
 def _bold(t: str) -> str: return _c("1", t)
 def _dim(t: str) -> str: return _c("2", t)
-def _italic(t: str) -> str: return _c("3", t)
 def _red(t: str) -> str: return _c("91", t)
 def _green(t: str) -> str: return _c("92", t)
 def _yellow(t: str) -> str: return _c("93", t)
 def _blue(t: str) -> str: return _c("94", t)
 def _magenta(t: str) -> str: return _c("95", t)
 def _cyan(t: str) -> str: return _c("96", t)
-def _white(t: str) -> str: return _c("97", t)
-def _bg_red(t: str) -> str: return _c("41", t)
-def _bg_green(t: str) -> str: return _c("42", t)
-def _bg_blue(t: str) -> str: return _c("44", t)
-def _bg_cyan(t: str) -> str: return _c("46", t)
-def _bg_magenta(t: str) -> str: return _c("45", t)
-def _gray(t: str) -> str: return _c("90", t)
 
 
-# ---------------------------------------------------------------------------
-# Terminal dimensions
-# ---------------------------------------------------------------------------
 def _term_width() -> int:
     try:
         return shutil.get_terminal_size().columns
@@ -85,11 +74,7 @@ def _term_width() -> int:
         return 80
 
 
-# ---------------------------------------------------------------------------
-# Readline / tab-completion bootstrap
-# ---------------------------------------------------------------------------
 def _init_readline(completer_fn) -> None:
-    """Try to wire up readline + tab completion on all OSes."""
     rl = None
     try:
         import readline as rl  # type: ignore[no-redef]
@@ -113,10 +98,15 @@ def _init_readline(completer_fn) -> None:
         atexit.register(lambda: rl.write_history_file(hist_path))
 
 
-# ---------------------------------------------------------------------------
-# Command registry — grouped into categories
-# ---------------------------------------------------------------------------
 COMMAND_GROUPS: Dict[str, List[Tuple[str, str]]] = {
+    "🧠  Smart Binary Intelligence (New in v7.0)": [
+        ("dossier",         "Complete one-stop executive & technical binary dossier"),
+        ("ask",             "Ask any question or keyword ('network', 'crypto', '0x401000')"),
+        ("capabilities",    "CAPA-style behavioral capabilities & MITRE ATT&CK matrix"),
+        ("xrefs",           "Bidirectional CALL, JMP & RIP-relative string cross-references"),
+        ("inspect",         "ImHex-style 14-format Data Inspector at any offset or VA"),
+        ("desktop-app",     "Launch Cross-Platform Native Desktop Studio (Tkinter/App Window)"),
+    ],
     "🔍  Triage & Discovery": [
         ("triage",          "Cross-platform format triage (PE/ELF/Mach-O/JVM)"),
         ("streaming-triage","Zero-copy memory-mapped streaming PE triage"),
@@ -167,8 +157,8 @@ COMMAND_GROUPS: Dict[str, List[Tuple[str, str]]] = {
         ("posix-trace",     "strace/gdb log converter & bwrap runner"),
         ("frida-gen",       "Frida DBI telemetry script generator"),
     ],
-    "📊  Reporting & Corpus": [
-        ("gui",              "Launch IDA Pro-beating interactive GUI workbench"),
+    "📊  Reporting, GUI & Corpus": [
+        ("gui",             "Launch live Web GUI Workbench"),
         ("pipeline",        "Full 12-stage autonomous pipeline"),
         ("ab-bench",        "Empirical A/B statistical hypothesis testing"),
         ("dashboard",       "Interactive HTML5/SVG workbench generator"),
@@ -184,20 +174,33 @@ COMMAND_GROUPS: Dict[str, List[Tuple[str, str]]] = {
     ],
 }
 
-# Flat lookup
 ALL_COMMANDS: Dict[str, str] = {}
 for _cmds in COMMAND_GROUPS.values():
     for name, desc in _cmds:
         ALL_COMMANDS[name] = desc
 
-# REPL meta-commands
+# Commands that accept `-i / --input` and benefit from automatic session target injection
+TARGET_INPUT_COMMANDS = {
+    "triage", "streaming-triage", "strings", "win-checksec", "win-iat", "win-audit",
+    "elf-audit", "macho-audit", "crypto-audit", "correlate", "dataflow", "decompile",
+    "alias-trace", "sig-scan", "unpack", "structure-cfg", "cpp-rtti", "firmware-base",
+    "eh-frame", "zeroday-scan", "semantic-recover", "pipeline", "ab-bench", "dashboard",
+    "sbom", "ghidra-audit", "ida-audit", "dossier", "capabilities", "xrefs", "inspect",
+    "ask", "gui", "desktop-app",
+}
+
 META_COMMANDS: Dict[str, str] = {
+    "load":     "Load a binary into active session context (e.g. 'load sample.exe')",
+    "use":      "Alias for 'load <binary>'",
+    "info":     "Show executive summary card of currently loaded binary",
+    "caps":     "Show behavioral capabilities of loaded binary",
+    "find":     "Search strings or wildcard hex bytes in loaded binary",
     "help":     "Show this command reference",
     "commands": "List all commands (compact)",
     "groups":   "Show grouped command panels",
     "clear":    "Clear the terminal",
     "history":  "Show command history this session",
-    "status":   "Show session state & last result",
+    "status":   "Show session state & active binary",
     "version":  "Show engine version",
     "exit":     "Exit the REPL",
     "quit":     "Exit the REPL",
@@ -207,11 +210,7 @@ META_COMMANDS: Dict[str, str] = {
 ALL_WORDS = sorted(set(list(ALL_COMMANDS.keys()) + list(META_COMMANDS.keys())))
 
 
-# ---------------------------------------------------------------------------
-# Spinner / progress animation
-# ---------------------------------------------------------------------------
 class Spinner:
-    """Minimal terminal spinner for long-running commands."""
     _FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
 
     def __init__(self, label: str = "Processing"):
@@ -242,51 +241,39 @@ class Spinner:
             time.sleep(0.08)
 
 
-# ---------------------------------------------------------------------------
-# Banner
-# ---------------------------------------------------------------------------
 BANNER = r"""
  ╔══════════════════════════════════════════════════════════════════════╗
- ║                                                                      ║
  ║   ██████╗ ██████╗ ██╗   ██╗██████╗ ██████╗ ██████╗ ██████╗           ║
  ║   ██╔══██╗╚════██╗██║   ██║╚════██╗██╔══██╗╚════██╗╚════██╗          ║
  ║   ██████╔╝ █████╔╝██║   ██║ █████╔╝██████╔╝ █████╔╝ █████╔╝          ║
  ║   ██╔══██╗ ╚═══██╗╚██╗ ██╔╝██╔══╝ ██╔══██╗╚═══██╗ ╚═══██╗            ║
  ║   ██║  ██║██████╔╝ ╚████╔╝ ███████╗██║  ██║██████╔╝██████╔╝          ║
  ║   ╚═╝  ╚═╝╚═════╝   ╚═══╝  ╚══════╝╚═╝  ╚═╝╚═════╝ ╚═════╝           ║
- ║            ╔═╗╔═╗╦═╗╔═╗╔═╗  //  F0RG3                                ║
+ ║            ╔═╗╔═╗╦═╗╔═╗╔═╗  //  F0RG3  v7.0.0-singularity            ║
  ║            ╠╣ ║ ║╠╦╝║ ╦║╣                                            ║
- ║            ╚  ╚═╝╩╚═╚═╝╚═╝  v6.0.0-quantum                           ║
- ║                                                                      ║
- ║   Autonomous Cross-Platform Binary Reverse Engineering Engine        ║
- ║   45 internal engines · 48 commands · pure Python core               ║
- ║                                                                      ║
+ ║            ╚  ╚═╝╩╚═╚═╝╚═╝  47 Engines · 54 Commands · Stateful TUI  ║
  ╚══════════════════════════════════════════════════════════════════════╝
 """
 
 
 def _print_banner() -> None:
     for line in BANNER.strip().splitlines():
-        if "v6.0.0" in line:
-            line = line.replace("v6.0.0-quantum", _yellow("v6.0.0-quantum"))
+        if "v7.0.0" in line:
+            line = line.replace("v7.0.0-singularity", _yellow("v7.0.0-singularity"))
         if "╔" in line or "╚" in line or "║" in line:
             line = _magenta(line) if ("██" in line or "═╗" in line or "═╝" in line) else _blue(line)
         print(line)
     print()
-    print(f"  {_dim('Type')} {_cyan('help')} {_dim('for commands ·')} {_cyan('groups')} {_dim('for categorized panels ·')} {_cyan('exit')} {_dim('to quit')}")
-    print(f"  {_dim('Tab completion · Arrow-key history · Shell pipe support')}")
+    print(f"  {_dim('Quickstart:')} {_green('load <file>')} {_dim('→')} {_cyan('info')} {_dim('·')} {_cyan('caps')} {_dim('·')} {_cyan('xrefs')} {_dim('·')} {_cyan('ask network')} {_dim('·')} {_cyan('inspect 0x0')}")
+    print(f"  {_dim('Type')} {_cyan('groups')} {_dim('for all 54 categorized commands ·')} {_cyan('exit')} {_dim('to quit')}")
     print()
 
 
-# ---------------------------------------------------------------------------
-# Help / reference renderers
-# ---------------------------------------------------------------------------
 def _print_groups() -> None:
     tw = _term_width()
     for group_name, cmds in COMMAND_GROUPS.items():
-        header = f"  {_bold(group_name)}"
-        print(header)
-        print(f"  {_dim('─' * min(60, tw - 4))}")
+        print(f"  {_bold(group_name)}")
+        print(f"  {_dim('─' * min(64, tw - 4))}")
         for name, desc in cmds:
             pad = 24 - len(name)
             print(f"    {_cyan(name)}{' ' * max(pad, 2)}{_dim(desc)}")
@@ -299,53 +286,37 @@ def _print_compact_commands() -> None:
     cols = max(1, (tw - 4) // col_w)
     names = list(ALL_COMMANDS.keys())
     rows = (len(names) + cols - 1) // cols
-    print(f"\n  {_bold('All Commands')} ({len(names)} total):\n")
+    print(f"\n  {_bold('All Engine Commands')} ({len(names)} total):\n")
     for r in range(rows):
         line_parts = []
         for c in range(cols):
             idx = r + c * rows
             if idx < len(names):
-                padded = _cyan(names[idx].ljust(20))
-                line_parts.append(f"  {padded}")
+                line_parts.append(f"  {_cyan(names[idx].ljust(20))}")
         print("".join(line_parts))
     print()
 
 
 def _print_help() -> None:
-    print(f"\n  {_bold(_yellow('R3V3R53//F0RG3 Interactive Shell'))}\n")
-    print(f"  {_bold('Usage:')}")
-    print(f"    {_cyan('<command>')} {_dim('[--arg1 val1 --arg2 val2 ...]')}")
-    print(f"    Run any engine subcommand with its arguments.\n")
-    print(f"  {_bold('Examples:')}")
-    print(f"    {_green('triage -i sample.exe')}")
-    print(f"    {_green('pipeline -i malware.dll --autonomy 3 --output-md report.md')}")
-    print(f"    {_green('deobfuscate-mba --expr \"(x ^ y) + 2 * (x & y)\"')}")
-    print(f"    {_green('doctor')}")
-    print()
-    print(f"  {_bold('Shell Commands:')}")
+    print(f"\n  {_bold(_yellow('R3V3R53//F0RG3 Stateful Interactive Workbench'))}\n")
+    print(f"  {_bold('1. Stateful Target Workflow (Recommended):')}")
+    print(f"    {_green('load /bin/ls')}                 {_dim('# Load binary once into session')}")
+    print(f"    {_green('info')}                         {_dim('# Instant executive dossier & checksec')}")
+    print(f"    {_green('caps')}                         {_dim('# CAPA behavioral capabilities & MITRE ATT&CK')}")
+    print(f"    {_green('ask network')}                  {_dim('# Query capabilities, URLs, imports, or addresses')}")
+    print(f"    {_green('inspect 0x401000')}             {_dim('# ImHex 14-format Data Inspector at offset/VA')}")
+    print(f"    {_green('find http')}                    {_dim('# Search ASCII/UTF-16LE/hex wildcard patterns')}")
+    print(f"    {_green('decompile')}                    {_dim('# Auto-uses loaded binary when -i is omitted!')}\n")
+    print(f"  {_bold('2. Shell Meta-Commands:')}")
     for name, desc in META_COMMANDS.items():
-        if name in ("quit", "q"):
+        if name in ("quit", "q", "use"):
             continue
         pad = 14 - len(name)
         print(f"    {_yellow(name)}{' ' * max(pad, 2)}{_dim(desc)}")
     print()
-    print(f"  {_dim('Use')} {_cyan('groups')} {_dim('to see all 46 commands organized by category.')}")
-    print()
 
 
-def _print_cmd_help(cmd: str) -> None:
-    """Show help for a specific subcommand by running it with --help."""
-    desc = ALL_COMMANDS.get(cmd, "Unknown command")
-    print(f"\n  {_bold(_cyan(cmd))} — {desc}\n")
-    print(f"  {_dim('Run with')} {_cyan(f'{cmd} --help')} {_dim('(passed to argparse)')}")
-    print()
-
-
-# ---------------------------------------------------------------------------
-# Command execution bridge
-# ---------------------------------------------------------------------------
 def _run_engine_command(raw_args: List[str]) -> bool:
-    """Execute a reverse_forge CLI subcommand. Returns True on success."""
     from reverse_forge.cli import main as cli_main
 
     old_argv = sys.argv
@@ -368,12 +339,8 @@ def _run_engine_command(raw_args: List[str]) -> bool:
     return ok
 
 
-# ---------------------------------------------------------------------------
-# Tab-completion function
-# ---------------------------------------------------------------------------
 def _completer(text: str, state: int) -> Optional[str]:
     matches = [w for w in ALL_WORDS if w.startswith(text)]
-    # Also complete file paths if text looks like a path
     if os.sep in text or text.startswith(".") or text.startswith("~"):
         dir_part = os.path.dirname(text) or "."
         base_part = os.path.basename(text)
@@ -391,18 +358,39 @@ def _completer(text: str, state: int) -> Optional[str]:
     return matches[state] if state < len(matches) else None
 
 
-# ---------------------------------------------------------------------------
-# Session state
-# ---------------------------------------------------------------------------
 class Session:
-    """Tracks REPL session state."""
-    def __init__(self):
+    """Tracks REPL session state and currently loaded binary artifact."""
+
+    def __init__(self, initial_binary: Optional[str] = None):
         self.start_time = time.time()
         self.command_count = 0
         self.history: List[str] = []
         self.last_command: Optional[str] = None
         self.last_ok: Optional[bool] = None
         self.cwd = os.getcwd()
+        self.target_path: Optional[str] = None
+        self.target_intel: Any = None
+        if initial_binary and os.path.exists(initial_binary):
+            self.load_binary(initial_binary)
+
+    def load_binary(self, path: str) -> bool:
+        expanded = os.path.abspath(os.path.expanduser(path))
+        if not os.path.exists(expanded) or not os.path.isfile(expanded):
+            print(f"  {_red('Error:')} File not found: {expanded}")
+            return False
+        from reverse_forge.binary_intel_engine import BinaryIntelEngine
+        with open(expanded, "rb") as f:
+            data = f.read()
+        self.target_path = expanded
+        self.target_intel = BinaryIntelEngine(data, filepath=expanded)
+        caps = self.target_intel.detect_capabilities()
+        print(f"\n  {_green('✔ Loaded active target:')} {_bold(os.path.basename(expanded))}")
+        print(f"    {_dim('Path:')}         {expanded}")
+        print(f"    {_dim('Format/Arch:')}  {_cyan(self.target_intel.format_name)} ({self.target_intel.metadata.get('architecture', 'unknown')})")
+        print(f"    {_dim('Size:')}         {len(data):,} bytes  ·  Entropy: {self.target_intel.metadata.get('entropy', 0.0)}")
+        print(f"    {_dim('Entry Point:')}  {_yellow(str(self.target_intel.metadata.get('entry_point', '0x0')))}")
+        print(f"    {_dim('Capabilities:')} {len(caps)} behavioral capability match(es) detected\n")
+        return True
 
     def elapsed(self) -> str:
         s = int(time.time() - self.start_time)
@@ -419,32 +407,30 @@ class Session:
         if self.last_command:
             icon = _green("✔") if self.last_ok else _red("✖")
             last = f"{icon} {self.last_command}"
+        t_label = f"{self.target_path} ({self.target_intel.format_name})" if self.target_path and self.target_intel else "None (run 'load <file>')"
         return (
             f"  {_bold('Session Status')}\n"
-            f"  {_dim('Uptime:')}       {self.elapsed()}\n"
-            f"  {_dim('Commands run:')} {self.command_count}\n"
-            f"  {_dim('Last result:')} {last}\n"
-            f"  {_dim('Working dir:')} {self.cwd}\n"
+            f"  {_dim('Active Target:')} {_cyan(t_label)}\n"
+            f"  {_dim('Uptime:')}        {self.elapsed()}\n"
+            f"  {_dim('Commands run:')}  {self.command_count}\n"
+            f"  {_dim('Last result:')}   {last}\n"
+            f"  {_dim('Working dir:')}   {self.cwd}\n"
         )
 
 
-# ---------------------------------------------------------------------------
-# Prompt
-# ---------------------------------------------------------------------------
 def _prompt(session: Session) -> str:
+    if session.target_path and session.target_intel:
+        bname = os.path.basename(session.target_path)
+        fmt = session.target_intel.format_name
+        return f"{_magenta('r3v3rs3')} [{_cyan(bname)} {_dim('·')} {_green(fmt)}] {_yellow('❯')} "
     cwd_short = os.path.basename(session.cwd) or session.cwd
     return f"{_magenta('r3v3rs3')} {_dim('·')} {_blue(cwd_short)} {_yellow('❯')} "
 
 
-# ---------------------------------------------------------------------------
-# Main REPL loop
-# ---------------------------------------------------------------------------
-def repl_main() -> None:
-    """Entry point for the interactive REPL."""
+def repl_main(initial_binary: Optional[str] = None) -> None:
     _init_readline(_completer)
     _print_banner()
-
-    session = Session()
+    session = Session(initial_binary=initial_binary)
 
     while True:
         try:
@@ -457,8 +443,6 @@ def repl_main() -> None:
             continue
 
         session.history.append(raw)
-
-        # Parse tokens
         try:
             tokens = shlex.split(raw)
         except ValueError as e:
@@ -468,17 +452,55 @@ def repl_main() -> None:
         cmd = tokens[0].lower()
         rest = tokens[1:]
 
-        # --- Meta-commands ---
         if cmd in ("exit", "quit", "q"):
             print(f"\n  {_dim('Session ended after')} {_bold(session.elapsed())} · {session.command_count} {_dim('commands')}")
             print(f"  {_magenta('// F0RG3 out.')}\n")
             break
 
-        elif cmd == "help":
-            if rest and rest[0] in ALL_COMMANDS:
-                _print_cmd_help(rest[0])
+        elif cmd in ("load", "use"):
+            if not rest:
+                print(f"  {_yellow('Usage:')} load <path_to_binary>")
             else:
-                _print_help()
+                session.load_binary(rest[0])
+            continue
+
+        elif cmd == "info":
+            if not session.target_intel:
+                print(f"  {_yellow('No binary loaded.')} Run {_green('load <file>')} first.")
+            else:
+                d = session.target_intel.get_full_dossier()
+                print(json.dumps({
+                    "artifact": d["artifact"],
+                    "format": d["format"],
+                    "architecture": d["architecture"],
+                    "size_bytes": d["size_bytes"],
+                    "sha256": d["sha256"],
+                    "entry_point": d["entry_point"],
+                    "mitigations": d["mitigations"],
+                    "sections_count": len(d["sections"]),
+                    "imported_symbols_count": d["imported_symbols_count"],
+                    "capabilities_count": d["capabilities_count"],
+                }, indent=2))
+            continue
+
+        elif cmd == "caps":
+            if not session.target_intel:
+                print(f"  {_yellow('No binary loaded.')} Run {_green('load <file>')} first.")
+            else:
+                caps = [asdict(c) for c in session.target_intel.detect_capabilities()]
+                print(json.dumps(caps, indent=2))
+            continue
+
+        elif cmd == "find":
+            if not session.target_intel or not rest:
+                print(f"  {_yellow('Usage:')} find <string_or_hex_pattern> (requires loaded binary)")
+            else:
+                hits = [asdict(h) for h in session.target_intel.find_patterns(" ".join(rest))]
+                print(json.dumps(hits, indent=2))
+            continue
+
+        elif cmd == "help":
+            _print_help()
             continue
 
         elif cmd == "commands":
@@ -506,34 +528,46 @@ def repl_main() -> None:
             continue
 
         elif cmd == "version":
-            print(f"\n  {_bold('R3V3R53//F0RG3')} {_yellow('v6.0.0-quantum')}")
-            print(f"  {_dim('45 internal engines · 48 subcommands · pure Python core')}\n")
+            print(f"\n  {_bold('R3V3R53//F0RG3')} {_yellow('v7.0.0-singularity')}")
+            print(f"  {_dim('47 internal engines · 54 subcommands · pure Python core')}\n")
             continue
 
-        # --- Engine commands ---
+        # --- Engine commands (with automatic `-i <target>` injection!) ---
         if cmd in ALL_COMMANDS:
             session.command_count += 1
             session.last_command = raw
-            ok = _run_engine_command(tokens)
+            invoke_tokens = list(tokens)
+            if (
+                session.target_path
+                and cmd in TARGET_INPUT_COMMANDS
+                and "-i" not in invoke_tokens
+                and "--input" not in invoke_tokens
+                and "--help" not in invoke_tokens
+                and "-h" not in invoke_tokens
+            ):
+                # Support shorthand `ask <query>` or `inspect <offset>` without flags
+                if cmd == "ask" and rest and not rest[0].startswith("-"):
+                    invoke_tokens = ["ask", "-i", session.target_path, "--query", " ".join(rest)]
+                elif cmd == "inspect" and rest and not rest[0].startswith("-"):
+                    invoke_tokens = ["inspect", "-i", session.target_path, "--offset", rest[0]]
+                else:
+                    invoke_tokens.extend(["-i", session.target_path])
+
+            ok = _run_engine_command(invoke_tokens)
             session.last_ok = ok
-        elif cmd == "--help" or cmd == "-h":
+        elif cmd in ("--help", "-h"):
             _print_help()
         else:
-            # Fuzzy suggest
             close = [c for c in ALL_COMMANDS if c.startswith(cmd[:3])]
             msg = f"  {_red('Unknown command:')} {_bold(cmd)}"
             if close:
                 msg += f"  {_dim('Did you mean:')} {_cyan(', '.join(close[:3]))}?"
             print(msg)
-            continue
 
 
-# ---------------------------------------------------------------------------
-# Entry points
-# ---------------------------------------------------------------------------
 def main() -> None:
-    """CLI entry point — can be run directly or via python -m reverse_forge.repl."""
-    repl_main()
+    init_bin = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else None
+    repl_main(initial_binary=init_bin)
 
 
 if __name__ == "__main__":
