@@ -409,6 +409,7 @@ footer {
   <div class="toolbar-group">
     <button class="btn" onclick="promptRenameSymbol()"><span>✏ Rename Symbol</span> <kbd>N</kbd></button>
     <button class="btn" onclick="promptAddComment()"><span>💬 Add Comment</span> <kbd>;</kbd></button>
+    <button class="btn" onclick="runCPUEmulation()"><span>🚀 Emulate Entry (CPU)</span></button>
     <button class="btn" onclick="promptLivePatch()"><span>🩹 Live Patch Binary</span></button>
     <button class="btn" onclick="runVulnAudit()"><span>🛡 CWE Vuln Scan</span></button>
     <button class="btn" onclick="exportCHeader()"><span>⬇ Export .h Header</span></button>
@@ -849,6 +850,12 @@ function promptAddComment() {
   });
 }
 
+async function runCPUEmulation() {
+  if (!appData.currentBinaryPath) return;
+  document.getElementById("smart-query-input").value = "emulate";
+  await runSmartQuery();
+}
+
 async function promptLivePatch() {
   if (!appData.currentBinaryPath) return;
   const off = prompt("Enter file offset to patch (e.g. 0x40):", "0x40");
@@ -1162,10 +1169,48 @@ class GUIWorkbenchHandler(http.server.BaseHTTPRequestHandler):
             self._json_response({
                 "status": "ready",
                 "engine": "R3V3R53//F0RG3",
-                "version": "11.0.0-eternal",
-                "active_engines": 64,
+                "version": "12.0.0-apex-omni",
+                "active_engines": 68,
                 "default_binary": self.default_binary_path,
             })
+            return
+
+        elif path == "/api/emulate":
+            bin_path = query.get("path", [self.default_binary_path or ""])[0]
+            if not bin_path or not os.path.exists(bin_path):
+                self._json_response({"status": "error", "error": "Invalid binary path"}, status=400)
+                return
+            from reverse_forge.cpu_emulator_engine import DeterministicCPUEmulator
+            with open(bin_path, "rb") as f:
+                data = f.read(1048576)
+            intel = BinaryIntelEngine(data, filepath=bin_path)
+            code_slice, entry_va = CorrelationEngine._resolve_disassembly_slice(data, intel.metadata)
+            emu_rep = DeterministicCPUEmulator(base_va=entry_va or 0x401000).emulate_bytes(code_slice[:512], max_steps=64)
+            self._json_response({"status": "ok", "emulation": asdict(emu_rep)})
+            return
+
+        elif path == "/api/bytecode":
+            bin_path = query.get("path", [self.default_binary_path or ""])[0]
+            if not bin_path or not os.path.exists(bin_path):
+                self._json_response({"status": "error", "error": "Invalid binary path"}, status=400)
+                return
+            from reverse_forge.bytecode_clr_dex_wasm_engine import BytecodeManagedEngine
+            with open(bin_path, "rb") as f:
+                data = f.read(4 * 1024 * 1024)
+            bc_rep = BytecodeManagedEngine().analyze_binary(data)
+            self._json_response({"status": "ok", "bytecode": asdict(bc_rep)})
+            return
+
+        elif path == "/api/config-extract":
+            bin_path = query.get("path", [self.default_binary_path or ""])[0]
+            if not bin_path or not os.path.exists(bin_path):
+                self._json_response({"status": "error", "error": "Invalid binary path"}, status=400)
+                return
+            from reverse_forge.config_crypto_extractor import ConfigAndCryptoExtractorEngine
+            with open(bin_path, "rb") as f:
+                data = f.read(4 * 1024 * 1024)
+            cfg_rep = ConfigAndCryptoExtractorEngine().extract_all(data)
+            self._json_response({"status": "ok", "config_crypto": asdict(cfg_rep)})
             return
 
         elif path == "/api/vulns":

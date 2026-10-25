@@ -103,6 +103,10 @@ COMMAND_GROUPS: Dict[str, List[Tuple[str, str]]] = {
         ("dossier",          "Complete one-stop executive & technical binary dossier"),
         ("ask",              "Ask any question or keyword ('network', 'compiler', '0x401000')"),
         ("vuln-scan", "Automated CWE vulnerability scanner"),
+        ("bytecode-audit", "Decompile .NET CLR, Android DEX & WASM"),
+        ("emulate-cpu", "Deterministic pure-Python CPU & API emulator"),
+        ("abi-recover", "ABI calling convention & stack-frame recovery"),
+        ("extract-config", "C2 config, custom Base64 & RC4 extractor"),
         ("decompile-full",   "8-Pass Unified Decompiler (Disasm->Switch->FLIRT->SSA->Struct)"),
         ("capabilities",     "CAPA-style behavioral capabilities & MITRE ATT&CK matrix"),
         ("xrefs",            "Bidirectional CALL, JMP & RIP-relative string cross-references"),
@@ -265,7 +269,7 @@ BANNER = r"""
  ║   ██╔══██╗ ╚═══██╗╚██╗ ██╔╝██╔══╝ ██╔══██╗╚═══██╗ ╚═══██╗            ║
  ║   ██║  ██║██████╔╝ ╚████╔╝ ███████╗██║  ██║██████╔╝██████╔╝          ║
  ║   ╚═╝  ╚═╝╚═════╝   ╚═══╝  ╚══════╝╚═╝  ╚═╝╚═════╝ ╚═════╝           ║
- ║            ╔═╗╔═╗╦═╗╔═╗╔═╗  //  F0RG3  v11.0.0-eternal            ║
+ ║            ╔═╗╔═╗╦═╗╔═╗╔═╗  //  F0RG3  v12.0.0-apex-omni            ║
  ║            ╠╣ ║ ║╠╦╝║ ╦║╣                                            ║
  ║            ╚  ╚═╝╩╚═╚═╝╚═╝  47 Engines · 54 Commands · Stateful TUI  ║
  ╚══════════════════════════════════════════════════════════════════════╝
@@ -275,7 +279,7 @@ BANNER = r"""
 def _print_banner() -> None:
     for line in BANNER.strip().splitlines():
         if "v7.0.0" in line:
-            line = line.replace("v11.0.0-eternal", _yellow("v11.0.0-eternal"))
+            line = line.replace("v12.0.0-apex-omni", _yellow("v12.0.0-apex-omni"))
         if "╔" in line or "╚" in line or "║" in line:
             line = _magenta(line) if ("██" in line or "═╗" in line or "═╝" in line) else _blue(line)
         print(line)
@@ -400,8 +404,8 @@ class Session:
         self.target_path = expanded
         self.target_intel = BinaryIntelEngine(data, filepath=expanded)
         caps = self.target_intel.detect_capabilities()
-            ok_sym = "[+]" if sys.platform == "win32" else "✔"
-            print(f"\n  {_green(f'{ok_sym} Loaded active target:')} {_bold(os.path.basename(expanded))}")
+        ok_sym = "[+]" if sys.platform == "win32" else "✔"
+        print(f"\n  {_green(f'{ok_sym} Loaded active target:')} {_bold(os.path.basename(expanded))}")
         print(f"    {_dim('Path:')}         {expanded}")
         print(f"    {_dim('Format/Arch:')}  {_cyan(self.target_intel.format_name)} ({self.target_intel.metadata.get('architecture', 'unknown')})")
         print(f"    {_dim('Size:')}         {len(data):,} bytes  ·  Entropy: {self.target_intel.metadata.get('entropy', 0.0)}")
@@ -547,7 +551,7 @@ def repl_main(initial_binary: Optional[str] = None) -> None:
             continue
 
         elif cmd == "version":
-            print(f"\n  {_bold('R3V3R53//F0RG3')} {_yellow('v11.0.0-eternal')}")
+            print(f"\n  {_bold('R3V3R53//F0RG3')} {_yellow('v12.0.0-apex-omni')}")
             print(f"  {_dim('47 internal engines · 54 subcommands · pure Python core')}\n")
             continue
 

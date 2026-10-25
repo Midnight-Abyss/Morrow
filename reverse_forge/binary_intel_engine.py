@@ -633,6 +633,8 @@ class BinaryIntelEngine:
         structured = decomp.decompile_structured(insns, func_name="entry_main")
         from reverse_forge.unified_decompiler_pipeline import UnifiedDecompilerPipeline
         from reverse_forge.vuln_scanner_engine import BinaryVulnerabilityScannerEngine
+        from reverse_forge.bytecode_clr_dex_wasm_engine import BytecodeManagedEngine
+        from reverse_forge.config_crypto_extractor import ConfigAndCryptoExtractorEngine
         arch_str = str(self.metadata.get("architecture", "x64"))
         uni_res = UnifiedDecompilerPipeline(arch=arch_str).decompile_function_bytes(code_slice, base_va=base_va)
         vuln_rep = BinaryVulnerabilityScannerEngine().scan_binary(
@@ -696,6 +698,11 @@ class BinaryIntelEngine:
                 .ObfuscatedStringSolver()
                 .deobfuscate_all_strings(self.binary_bytes)
             ),
+            "calling_convention": uni_res.calling_convention,
+            "recovered_prototype": uni_res.recovered_prototype,
+            "stack_frame_size_bytes": uni_res.stack_frame_size_bytes,
+            "bytecode_analysis": asdict(BytecodeManagedEngine().analyze_binary(self.binary_bytes)),
+            "config_and_crypto": asdict(ConfigAndCryptoExtractorEngine().extract_all(self.binary_bytes)),
             "direct_syscalls": [
                 asdict(s)
                 for s in __import__("reverse_forge.syscall_struct_engine", fromlist=["SyscallAndStructEngine"])
@@ -825,6 +832,43 @@ class BinaryIntelEngine:
                 summary_answer=f"Identified {v_rep.total_findings} CWE vulnerability finding(s) (Overall Risk: {v_rep.overall_risk_rating}).",
                 total_matches=v_rep.total_findings,
                 results=[asdict(f) for f in v_rep.findings],
+            )
+
+        # 4c-ter. Bytecode / WASM / DEX / .NET CLR query
+        if any(w in ql for w in ("bytecode", "wasm", "webassembly", "dex", "dalvik", "dotnet", ".net", "clr", "cil")):
+            from reverse_forge.bytecode_clr_dex_wasm_engine import BytecodeManagedEngine
+            bc_rep = BytecodeManagedEngine().analyze_binary(self.binary_bytes)
+            return SmartQueryAnswer(
+                query=q,
+                intent_classified="BYTECODE_MANAGED_ANALYSIS",
+                summary_answer=f"Bytecode Runtime: {bc_rep.runtime_format} ({bc_rep.format_version}), {len(bc_rep.instructions)} instruction(s) decoded.",
+                total_matches=max(1, len(bc_rep.instructions)),
+                results=[asdict(bc_rep)],
+            )
+
+        # 4c-quater. CPU Emulation query
+        if any(w in ql for w in ("emulate", "emulator", "unicorn", "qiling", "trace")):
+            from reverse_forge.cpu_emulator_engine import DeterministicCPUEmulator
+            code_slice, entry_va = CorrelationEngine._resolve_disassembly_slice(self.binary_bytes, self.metadata)
+            emu_rep = DeterministicCPUEmulator(base_va=entry_va or 0x401000).emulate_bytes(code_slice[:512], max_steps=64)
+            return SmartQueryAnswer(
+                query=q,
+                intent_classified="CPU_MICRO_EMULATION",
+                summary_answer=f"Emulated {emu_rep.steps_executed} step(s) ({emu_rep.halt_reason}), RAX={emu_rep.return_register_value}.",
+                total_matches=emu_rep.steps_executed or 1,
+                results=[asdict(emu_rep)],
+            )
+
+        # 4c-quinquies. C2 Config / Custom Base64 / RC4 query
+        if any(w in ql for w in ("config", "c2", "base64", "rc4", "mutex", "user-agent")):
+            from reverse_forge.config_crypto_extractor import ConfigAndCryptoExtractorEngine
+            cfg_rep = ConfigAndCryptoExtractorEngine().extract_all(self.binary_bytes)
+            return SmartQueryAnswer(
+                query=q,
+                intent_classified="CONFIG_AND_CRYPTO_EXTRACTION",
+                summary_answer=f"Extracted {len(cfg_rep.custom_base64_tables)} Base64 table(s), {len(cfg_rep.c2_endpoints)} C2 endpoint(s), {len(cfg_rep.mutex_names)} mutex(es).",
+                total_matches=len(cfg_rep.custom_base64_tables) + len(cfg_rep.c2_endpoints) + len(cfg_rep.mutex_names) or 1,
+                results=[asdict(cfg_rep)],
             )
 
         # 4d. Direct Syscalls query
