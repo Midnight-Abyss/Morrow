@@ -396,6 +396,47 @@ def main():
     app_p.add_argument("--mode", choices=["tk", "app-window", "headless-json"], default="tk", help="Desktop UI mode")
     app_p.add_argument("--output", "-o", help="Optional output file when running in headless-json mode")
 
+    # floss-strings (Phase 46: FLOSS-Style Stack & XOR/ADD Obfuscated String Solver)
+    fls_p = subparsers.add_parser("floss-strings", help="Recover stack-constructed strings and XOR/ADD obfuscated strings")
+    fls_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
+    fls_p.add_argument("--min-len", type=int, default=4, help="Minimum string length")
+    fls_p.add_argument("--output", "-o", help="Optional path to write JSON deobfuscated string report")
+
+    # compiler-profile (Phase 47: DIE-Style Compiler, Packer, Rich Header, Imphash & Overlay Profiler)
+    cmp_p = subparsers.add_parser("compiler-profile", help="Fingerprint compiler, packer, PE Rich Header, Imphash, and trailing overlay")
+    cmp_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
+    cmp_p.add_argument("--output", "-o", help="Optional path to write JSON compiler/packer profile")
+
+    # syscall-scan (Phase 48: Direct Kernel Syscall ABI Resolver)
+    sys_p = subparsers.add_parser("syscall-scan", help="Detect direct syscall / int 0x80 / svc #0 instructions and resolve kernel ABI names")
+    sys_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
+    sys_p.add_argument("--platform", default="linux_x64", choices=["linux_x64", "windows_nt_x64", "linux_x86", "linux_arm64"], help="Target syscall ABI")
+    sys_p.add_argument("--output", "-o", help="Optional path to write JSON syscall report")
+
+    # struct-parse (Phase 48: Kaitai/ImHex-Style Declarative C-Struct Template Parser)
+    stp_p = subparsers.add_parser("struct-parse", help="Overlay a C struct definition onto any binary offset and unpack typed fields")
+    stp_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
+    stp_p.add_argument("--struct-def", required=True, help="C struct definition (e.g. 'struct Hdr { uint32_t magic; uint16_t ver; };')")
+    stp_p.add_argument("--offset", default="0x0", help="File offset to apply struct template")
+    stp_p.add_argument("--output", "-o", help="Optional path to write JSON struct parse report")
+
+    # binary-patch (Phase 49: LIEF/Binary-Ninja Style Non-Destructive Binary Patcher & Micro-Assembler)
+    bp_p = subparsers.add_parser("binary-patch", help="Apply NOP-fill, branch inversion (je<->jne), or return-value patches and save binary")
+    bp_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
+    bp_p.add_argument("--action", required=True, choices=["nop", "invert-branch", "force-return"], help="Patch operation type")
+    bp_p.add_argument("--offset", required=True, help="File offset to patch (hex or int)")
+    bp_p.add_argument("--length", type=int, default=4, help="Byte length for NOP fill")
+    bp_p.add_argument("--ret-val", type=int, default=1, help="Immediate return value for force-return")
+    bp_p.add_argument("--save-binary", help="Optional output path for patched binary file")
+    bp_p.add_argument("--output", "-o", help="Optional path to write JSON patch transaction log")
+
+    # project-export (Phase 50: Persistent .rfdb Project DB & C-Header / IDAPython / Ghidra Script Exporter)
+    px_p = subparsers.add_parser("project-export", help="Create or export .rfdb project annotations to C Header (.h), IDAPython, or Ghidra script")
+    px_p.add_argument("--format", choices=["c-header", "idapython", "ghidra", "rfdb"], default="c-header", help="Export format")
+    px_p.add_argument("--rename", action="append", default=[], help="Rename mapping ADDR=NAME (e.g. 0x401000=decrypt_packet)")
+    px_p.add_argument("--comment", action="append", default=[], help="Comment mapping ADDR=TEXT (e.g. '0x401000=Entry loop')")
+    px_p.add_argument("--output", "-o", help="Optional path to write exported artifact")
+
     args = parser.parse_args()
     installer = ToolchainInstaller()
 
@@ -814,11 +855,12 @@ def main():
             "DeobfuscationEngine", "CppRTTIEngine", "FirmwareBaseEngine",
             "UnwindFrameEngine", "TraceDiffEngine", "StreamingPEAnalyzer",
             "BinaryABBenchmarker", "GUIWorkbenchServer", "BinaryIntelEngine",
-            "DesktopAppStudio",
+            "DesktopAppStudio", "ObfuscatedStringSolver", "CompilerPackerProfiler",
+            "SyscallAndStructEngine", "BinaryPatcherEngine", "ProjectWorkspaceDB",
         ]
         report = {
-            "version": "7.0.0-singularity",
-            "phases_implemented": 45,
+            "version": "8.0.0-omniscient",
+            "phases_implemented": 50,
             "internal_engines_count": len(internal_engines),
             "internal_engines_status": "ALL_READY",
             "external_toolchains": {
@@ -1179,6 +1221,95 @@ def main():
                 launch_native_tk_ide(args.input)
         else:
             launch_native_tk_ide(args.input)
+
+    elif args.command == "floss-strings":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.string_deobfuscator import ObfuscatedStringSolver
+        with open(args.input, "rb") as f:
+            data = f.read()
+        rep = ObfuscatedStringSolver().deobfuscate_all_strings(data, min_len=args.min_len)
+        _write_or_print(asdict(rep), args.output, "FLOSS Obfuscated & Stack String Recovery")
+
+    elif args.command == "compiler-profile":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.binary_intel_engine import BinaryIntelEngine
+        from reverse_forge.compiler_packer_profiler import CompilerPackerProfiler
+        with open(args.input, "rb") as f:
+            data = f.read()
+        intel = BinaryIntelEngine(data, filepath=args.input)
+        prof = CompilerPackerProfiler().profile_binary(
+            data,
+            sections=intel.metadata.get("sections", []),
+            imported_symbols=intel.metadata.get("imported_symbols", []),
+        )
+        _write_or_print(asdict(prof), args.output, "Compiler, Packer, Rich Header & Imphash Profile")
+
+    elif args.command == "syscall-scan":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.syscall_struct_engine import SyscallAndStructEngine
+        with open(args.input, "rb") as f:
+            data = f.read()
+        sites = SyscallAndStructEngine().resolve_direct_syscalls(data, platform_hint=args.platform)
+        _write_or_print({"artifact": os.path.abspath(args.input), "syscalls_count": len(sites), "syscalls": [asdict(s) for s in sites]}, args.output, "Direct Syscall ABI Scan")
+
+    elif args.command == "struct-parse":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.syscall_struct_engine import SyscallAndStructEngine
+        with open(args.input, "rb") as f:
+            data = f.read()
+        off_int = int(args.offset, 16) if args.offset.strip().lower().startswith("0x") else int(args.offset, 10)
+        res = SyscallAndStructEngine().apply_c_struct_template(data, args.struct_def, base_offset=off_int)
+        _write_or_print(asdict(res), args.output, "Kaitai/ImHex C-Struct Template Parse")
+
+    elif args.command == "binary-patch":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.binary_patcher import BinaryPatcherEngine
+        with open(args.input, "rb") as f:
+            data = f.read()
+        patcher = BinaryPatcherEngine(data)
+        off_int = int(args.offset, 16) if args.offset.strip().lower().startswith("0x") else int(args.offset, 10)
+        if args.action == "nop":
+            patcher.nop_range(off_int, args.length)
+        elif args.action == "invert-branch":
+            patcher.invert_conditional_branch(off_int)
+        elif args.action == "force-return":
+            patcher.patch_function_return(off_int, return_value=args.ret_val)
+        if args.save_binary:
+            rep = patcher.save_patched_binary(args.save_binary)
+        else:
+            rep = patcher.get_patch_summary()
+        _write_or_print(asdict(rep), args.output, "Binary Patch Transaction Summary")
+
+    elif args.command == "project-export":
+        from reverse_forge.project_workspace_db import ProjectWorkspaceDB
+        proj = ProjectWorkspaceDB()
+        for r_pair in args.rename:
+            if "=" in r_pair:
+                a_k, n_v = r_pair.split("=", 1)
+                proj.rename_symbol(a_k, n_v)
+        for c_pair in args.comment:
+            if "=" in c_pair:
+                a_k, c_v = c_pair.split("=", 1)
+                proj.set_comment(a_k, c_v)
+        if args.format == "c-header":
+            out_txt = proj.export_c_header()
+        elif args.format == "idapython":
+            out_txt = proj.export_idapython_script()
+        elif args.format == "ghidra":
+            out_txt = proj.export_ghidra_script()
+        else:
+            out_txt = json.dumps(proj.to_dict(), indent=2)
+        if args.output:
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(out_txt)
+            print(f"[+] Exported {args.format} to {args.output}")
+        else:
+            print(out_txt)
 
 
 if __name__ == "__main__":
