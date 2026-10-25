@@ -884,6 +884,7 @@ def main():
 
     elif args.command == "doctor":
         import shutil
+        import reverse_forge.smt_solver_engine  # Registers built-in Z3 BitVec engine if external z3-solver is absent
         from reverse_forge.ida_analyzer import IDAHeadlessAnalyzer
         tools = installer.detect_all()
         optional_mods = {}

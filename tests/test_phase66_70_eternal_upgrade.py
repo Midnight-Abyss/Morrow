@@ -235,5 +235,63 @@ class TestPhase69To70LiveWebPatchingPersistentDebuggerAndEternalCLI(unittest.Tes
                 os.remove(tmp_path)
 
 
+
+    def test_patches_1_to_4_z3_binding_colab_tls_and_requirements_sync(self):
+        import ssl
+        import warnings
+        from gpu_client import ColabGPUClient, CleartextTokenSecurityWarning, build_verified_ssl_context
+        from connect_colab import validate_endpoint_url
+        from reverse_forge.smt_solver_engine import PathConstraint, SMTSolverEngine, z3
+
+        # PATCH 1: z3 module is bound and non-linear bitwise constraints solve accurately
+        self.assertIsNotNone(z3)
+        smt = SMTSolverEngine()
+        sat_res = smt.solve_constraints([
+            PathConstraint(var="k", op="BIT_AND_EQ", value=0x1040, modulus_or_mask=0x1040),
+            PathConstraint(var="k", op="MOD_EQ", value=0, modulus_or_mask=16),
+        ])
+        self.assertEqual(sat_res.status, "SAT")
+        self.assertEqual(sat_res.model["k"] & 0x1040, 0x1040)
+
+        # Impossible bitwise constraint (1-bit outside mask) immediately detected as UNSAT
+        unsat_res = smt.solve_constraints([
+            PathConstraint(var="k", op="BIT_AND_EQ", value=0x00FF, modulus_or_mask=0x000F),
+        ])
+        self.assertEqual(unsat_res.status, "UNSAT")
+
+        # Verify cli.py doctor reports z3: true
+        doc_proc = subprocess.run(
+            [sys.executable, "-m", "reverse_forge.cli", "doctor"],
+            capture_output=True, text=True, check=True,
+        )
+        doc_data = json.loads(doc_proc.stdout)
+        self.assertTrue(doc_data["optional_python_bindings"]["z3"])
+
+        # PATCH 2: Explicit SSL hostname & certificate verification + block remote HTTP Bearer token leak
+        ssl_ctx = build_verified_ssl_context()
+        self.assertTrue(ssl_ctx.check_hostname)
+        self.assertEqual(ssl_ctx.verify_mode, ssl.CERT_REQUIRED)
+
+        with warnings.catch_warnings(record=True) as w_rec:
+            warnings.simplefilter("always")
+            # Remote HTTP with a Bearer token must be blocked to prevent cleartext token leakage
+            with self.assertRaises(ValueError):
+                ColabGPUClient(endpoint="http://remote-tunnel.ngrok.io", token="secret_bearer_123", allow_http=True)
+            with self.assertRaises(ValueError):
+                validate_endpoint_url("http://remote-tunnel.ngrok.io", allow_http=True, token="secret_bearer_123")
+            # Loopback HTTP emits CleartextTokenSecurityWarning
+            validate_endpoint_url("http://127.0.0.1:8000", allow_http=True)
+            self.assertTrue(any(issubclass(w.category, CleartextTokenSecurityWarning) for w in w_rec))
+
+        # PATCH 3 & PATCH 4: requirements.txt, pyproject.toml, requirements.lock, and .git tracking
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(repo_root, "requirements.txt"), "r", encoding="utf-8") as rf:
+            req_txt = rf.read()
+        for pkg in ("z3-solver", "fastmcp", "fastapi", "uvicorn", "pydantic"):
+            self.assertIn(pkg, req_txt)
+        self.assertTrue(os.path.exists(os.path.join(repo_root, "requirements.lock")))
+        self.assertTrue(os.path.isdir(os.path.join(repo_root, ".git")))
+
+
 if __name__ == "__main__":
     unittest.main()
