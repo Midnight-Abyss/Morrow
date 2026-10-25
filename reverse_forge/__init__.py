@@ -1,4 +1,4 @@
-__version__ = "17.0.0-rust-dominion"
+__version__ = "18.0.0-rust-sovereign"
 
 from reverse_forge.scripting_api import ForgeScriptingWorkspace, open_binary as open, from_bytes
 

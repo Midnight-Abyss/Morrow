@@ -178,7 +178,7 @@ class TestPhase50ProjectWorkspaceDBAndOmniscientCLI(unittest.TestCase):
             capture_output=True, text=True, check=True,
         )
         doc_json = json.loads(doc.stdout)
-        self.assertIn(doc_json["version"], ("8.0.0-omniscient", "9.0.0-sovereign", "10.0.0-zenith", "11.0.0-eternal", "12.0.0-apex-omni", "13.0.0-vanguard", "14.0.0-transcendent", "15.0.0-rust-titan", "16.0.0-omni-rust", "17.0.0-rust-dominion"))
+        self.assertIn(doc_json["version"], ("8.0.0-omniscient", "9.0.0-sovereign", "10.0.0-zenith", "11.0.0-eternal", "12.0.0-apex-omni", "13.0.0-vanguard", "14.0.0-transcendent", "15.0.0-rust-titan", "16.0.0-omni-rust", "17.0.0-rust-dominion", "18.0.0-rust-sovereign"))
         self.assertGreaterEqual(doc_json["phases_implemented"], 50)
         self.assertGreaterEqual(doc_json["internal_engines_count"], 53)
 

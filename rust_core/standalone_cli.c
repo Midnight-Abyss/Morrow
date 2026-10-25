@@ -17,7 +17,7 @@ extern size_t rf_rust_pcode_decompile(const uint8_t *code_ptr, size_t code_len, 
 
 int main(int argc, char **argv) {
     if (argc < 3) {
-        fprintf(stderr, "9R0JE6T-R10T // R3V3R53-F0RG3 Native Standalone Engine (v17.0.0-rust-dominion)\n");
+        fprintf(stderr, "9R0JE6T-R10T // R3V3R53-F0RG3 Native Standalone Engine (v18.0.0-rust-sovereign)\n");
         fprintf(stderr, "Usage: %s <triage|decompile|visor> <binary_path>\n", argv[0]);
         return 1;
     }
@@ -66,7 +66,7 @@ int main(int argc, char **argv) {
     } else {
         printf("{\n");
         printf("  \"engine\": \"reverse-forge-native (Standalone Compiled Binary)\",\n");
-        printf("  \"version\": \"17.0.0-rust-dominion\",\n");
+        printf("  \"version\": \"18.0.0-rust-sovereign\",\n");
         printf("  \"elapsed_microseconds\": %ld,\n", elapsed_us);
         printf("  \"format\": \"%s\",\n", fmt);
         printf("  \"size_bytes\": %zu,\n", nread);

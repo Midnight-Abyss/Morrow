@@ -16,6 +16,10 @@
 pub mod bytecode_jvm_dex_clr_wasm;
 pub mod checksec_cfi_audit;
 pub mod deobfuscation_floss_mba;
+pub mod deobfuscators_advanced_open_source;
+pub mod elf_macho_deep;
+pub mod ghidra_ruleaction_types;
+pub mod pipeline_sarif_sbom_rfdb;
 pub mod diff_diaphora;
 pub mod disasm;
 pub mod firmware_binwalk;

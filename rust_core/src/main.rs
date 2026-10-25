@@ -33,11 +33,14 @@ use reverse_forge_core::deobfuscation_floss_mba::deobfuscate_strings_and_crypto;
 use reverse_forge_core::symbols_rtti_golang_rust_pdb::analyze_symbols_rtti_pdb_syscalls;
 use reverse_forge_core::taint_vsa_vuln_scanner::RustTaintVsaVulnEngine;
 use reverse_forge_core::yara_sigma_bridge_containers::synthesize_yara_sigma_and_layer2_bridge;
+use reverse_forge_core::elf_macho_deep::{audit_elf_deep, audit_macho_deep};
+use reverse_forge_core::pipeline_sarif_sbom_rfdb::run_12_stage_pipeline_rust;
+use reverse_forge_core::deobfuscators_advanced_open_source::{inspect_and_locate_upx_oep, scan_function_boundaries_rizin};
 
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args.len() < 3 {
-        eprintln!("9R0JE6T-R10T // R3V3R53-F0RG3 Standalone 16-Category Native Rust Suite (v17.0.0-rust-dominion)");
+        eprintln!("9R0JE6T-R10T // R3V3R53-F0RG3 Standalone 16-Category Native Rust Suite (v18.0.0-rust-sovereign)");
         eprintln!("Usage: {} <all|triage|decompile|visor|bytecode|firmware|pcap|checksec|memory|imhex|diff> <target> [target2_or_pattern]", args[0]);
         process::exit(1);
     }
@@ -87,7 +90,7 @@ fn main() {
 
             println!("{{");
             println!("  \"engine\": \"reverse-forge-rs (16-Category Standalone Native Rust Suite)\",");
-            println!("  \"version\": \"17.0.0-rust-dominion\",");
+            println!("  \"version\": \"18.0.0-rust-sovereign\",");
             println!("  \"elapsed_microseconds\": {},", elapsed_us);
             println!("  \"format\": \"{}\",", summary.format);
             println!("  \"architecture\": \"{}\",", summary.architecture);
@@ -192,6 +195,38 @@ fn main() {
             let v_rep = v_eng.audit_binary_and_insns(&data, &[], cfi.rwx_sections_count > 0);
             let bundle = synthesize_yara_sigma_and_layer2_bridge(&data, path, fnv, summary.entry_point_va, &v_rep.findings);
             println!("{}", bundle.yara_rule);
+        }
+        "elf-deep" => {
+            let erep = audit_elf_deep(&data);
+            println!(
+                "{{\"is_elf\": {}, \"type\": \"{}\", \"arch\": \"{}\", \"relro\": \"{}\", \"nx\": {}, \"pie\": {}, \"canary\": {}, \"needed_libs\": {:?}, \"eh_frame_funcs\": {}}}",
+                erep.is_elf, erep.elf_type, erep.machine_arch, erep.relro_mode, erep.nx_enabled, erep.pie_enabled, erep.stack_canary, erep.shared_libraries_needed, erep.eh_frame_functions.len()
+            );
+        }
+        "macho-deep" => {
+            let mrep = audit_macho_deep(&data);
+            println!(
+                "{{\"is_macho\": {}, \"arch\": \"{}\", \"pie\": {}, \"canary\": {}, \"code_signed\": {}, \"dylibs\": {:?}, \"risks\": {:?}}}",
+                mrep.is_macho, mrep.architecture, mrep.pie_enabled, mrep.stack_canary, mrep.code_signed, mrep.dylibs, mrep.entitlements_risks
+            );
+        }
+        "pipeline-12" => {
+            let prep = run_12_stage_pipeline_rust(&data, path);
+            println!(
+                "{{\"stages_completed\": {}, \"fnv1a_64\": \"{}\", \"sarif_len\": {}, \"sbom_len\": {}}}",
+                prep.stages_completed, prep.fnv1a_64_hash, prep.sarif_v210_json.len(), prep.cyclonedx_v15_sbom_json.len()
+            );
+        }
+        "upx-oep" => {
+            let urep = inspect_and_locate_upx_oep(&data, summary.image_base);
+            println!(
+                "{{\"is_upx\": {}, \"method\": \"{}\", \"oep_va\": {:?}}}",
+                urep.is_upx_packed, urep.compression_method, urep.recovered_oep_jmp_va
+            );
+        }
+        "fcn-scan" => {
+            let fcns = scan_function_boundaries_rizin(&data, summary.entry_point_va);
+            println!("{{\"functions_discovered\": {}}}", fcns.len());
         }
         _ => {
             eprintln!("Unknown command '{}'.", cmd);
