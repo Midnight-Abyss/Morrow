@@ -216,7 +216,7 @@ class TestPhase69To70LiveWebPatchingPersistentDebuggerAndEternalCLI(unittest.Tes
             capture_output=True, text=True, check=True,
         )
         doc = json.loads(proc.stdout)
-        self.assertIn(doc["version"], ("11.0.0-eternal", "12.0.0-apex-omni"))
+        self.assertIn(doc["version"], ("11.0.0-eternal", "12.0.0-apex-omni", "13.0.0-vanguard"))
         self.assertGreaterEqual(doc["phases_implemented"], 70)
         self.assertGreaterEqual(doc["internal_engines_count"], 64)
         self.assertEqual(doc["internal_engines_status"], "ALL_READY")

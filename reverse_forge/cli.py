@@ -514,6 +514,21 @@ def main():
     ec_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
     ec_p.add_argument("--output", "-o", help="Optional path to write JSON config & crypto report")
 
+    # container-triage (Phase 76: Multi-Container APK/ZIP/PyInstaller/OLE2/PDF Dropper Triage)
+    ct_p = subparsers.add_parser("container-triage", help="Recursively triage APK, ZIP, PyInstaller, OLE2, or PDF dropper containers")
+    ct_p.add_argument("--input", "-i", required=True, help="Target archive, APK, installer, or document")
+    ct_p.add_argument("--output", "-o", help="Optional path to write JSON container triage report")
+
+    # generate-yara (Phase 77: Automated YARA Rule, SIGMA YAML & STIX 2.1 Threat-Intel Generator)
+    gy_p = subparsers.add_parser("generate-yara", help="Auto-synthesize YARA rule, SIGMA YAML & STIX 2.1 bundle from binary triage")
+    gy_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
+    gy_p.add_argument("--output", "-o", help="Optional path to write JSON detection bundle")
+
+    # export-bridge (Phase 78: Universal Layer-1 -> Layer-2 Bridge Exporter for IDA/Ghidra/Binja/x64dbg)
+    eb_p = subparsers.add_parser("export-bridge", help="Export Layer-1 triage findings into IDA Pro, Ghidra, Binary Ninja & x64dbg (.dd64)")
+    eb_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
+    eb_p.add_argument("--output", "-o", help="Optional path to write JSON Layer-2 bridge package")
+
     args = parser.parse_args()
     installer = ToolchainInstaller()
 
@@ -938,11 +953,11 @@ def main():
             "IndirectJumpTableResolver", "PDBSymbolEngine", "StructLayoutRecoveryEngine",
             "FLIRTRuntimeEngine", "GDBRSPClient", "VirtualizedCanvasEngine",
             "RecursiveDescentDisassembler", "GoRustReconstructor", "ForgeScriptingWorkspace",
-            "UnifiedDecompilerPipeline", "BinaryVulnerabilityScannerEngine", "BytecodeManagedEngine", "DeterministicCPUEmulator", "ABIAndStackFrameEngine", "ConfigAndCryptoExtractorEngine",
+            "UnifiedDecompilerPipeline", "BinaryVulnerabilityScannerEngine", "BytecodeManagedEngine", "DeterministicCPUEmulator", "ABIAndStackFrameEngine", "ConfigAndCryptoExtractorEngine", "ArchiveContainerTriageEngine", "YaraSigmaIOCGenerator", "Tier2BridgeExporter",
         ]
         report = {
-            "version": "12.0.0-apex-omni",
-            "phases_implemented": 75,
+            "version": "13.0.0-vanguard",
+            "phases_implemented": 80,
             "internal_engines_count": len(internal_engines),
             "internal_engines_status": "ALL_READY",
             "external_toolchains": {
@@ -1570,6 +1585,38 @@ def main():
             data = f.read()
         rep = ConfigAndCryptoExtractorEngine().extract_all(data)
         _write_or_print(asdict(rep), args.output, "C2 Configuration, Custom Base64 & RC4 Extractor")
+
+    elif args.command == "container-triage":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.archive_container_triage_engine import ArchiveContainerTriageEngine
+        with open(args.input, "rb") as f:
+            data = f.read()
+        rep = ArchiveContainerTriageEngine().triage_container(data)
+        _write_or_print(asdict(rep), args.output, "Multi-Container & Dropper Recursive Triage")
+
+    elif args.command == "generate-yara":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.binary_intel_engine import BinaryIntelEngine
+        from reverse_forge.yara_sigma_ioc_generator import YaraSigmaIOCGenerator
+        with open(args.input, "rb") as f:
+            data = f.read()
+        intel = BinaryIntelEngine(data, filepath=args.input)
+        code_slice, _ = CorrelationEngine._resolve_disassembly_slice(data, intel.metadata)
+        bundle = YaraSigmaIOCGenerator().generate_all(data, intel.get_full_dossier(), code_slice=code_slice)
+        _write_or_print(asdict(bundle), args.output, "Automated YARA, SIGMA & STIX 2.1 Threat-Intel Bundle")
+
+    elif args.command == "export-bridge":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.binary_intel_engine import BinaryIntelEngine
+        from reverse_forge.tier2_bridge_exporter import Tier2BridgeExporter
+        with open(args.input, "rb") as f:
+            data = f.read()
+        intel = BinaryIntelEngine(data, filepath=args.input)
+        pkg = Tier2BridgeExporter().export_bridge_package(intel.get_full_dossier())
+        _write_or_print(asdict(pkg), args.output, "Layer-1 to Layer-2 Bridge Package (IDA/Ghidra/Binja/x64dbg)")
 
 
 if __name__ == "__main__":

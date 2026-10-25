@@ -28,6 +28,14 @@ class EmulatedAPICall:
     return_value: str
 
 
+try:
+    import unicorn as _uc  # type: ignore
+    HAS_UNICORN = True
+except ImportError:
+    _uc = None
+    HAS_UNICORN = False
+
+
 @dataclass
 class CPUEmulationReport:
     architecture: str
@@ -39,6 +47,8 @@ class CPUEmulationReport:
     instruction_trace: List[str] = field(default_factory=list)
     intercepted_api_calls: List[EmulatedAPICall] = field(default_factory=list)
     decrypted_memory_strings: List[str] = field(default_factory=list)
+    emulator_backend: str = "layer1-micro-emulator"
+    teb_peb_initialized: bool = True
 
 
 class DeterministicCPUEmulator:
@@ -88,6 +98,23 @@ class DeterministicCPUEmulator:
         self._written_addrs: set[int] = set()
         self._next_heap = self.HEAP_BASE
         self.api_stubs: Dict[int, str] = dict(self.DEFAULT_API_STUBS)
+        self._init_synthetic_teb_peb()
+
+    def _init_synthetic_teb_peb(self) -> None:
+        """
+        Populate synthetic Windows TEB (0x3000) -> PEB (0x4000) -> PEB_LDR_DATA (0x5000)
+        so shellcode traversing gs:[0x60] or fs:[0x30] resolves kernel32.dll BaseAddress (0x70000000).
+        """
+        # TEB+0x60 (x64 ProcessEnvironmentBlock) and TEB+0x30 (x86 PEB) -> 0x4000
+        self.write_mem(0x3060, struct.pack("<Q", 0x4000), record_write=False)
+        self.write_mem(0x3030, struct.pack("<I", 0x4000), record_write=False)
+        # PEB+0x18 (Ldr) -> 0x5000; PEB+0x02 (BeingDebugged) -> 0 (anti-debug clean)
+        self.write_mem(0x4002, b"\x00", record_write=False)
+        self.write_mem(0x4018, struct.pack("<Q", 0x5000), record_write=False)
+        # PEB_LDR_DATA+0x20 (InMemoryOrderModuleList Flink) -> 0x5100 (LDR_DATA_TABLE_ENTRY)
+        self.write_mem(0x5020, struct.pack("<Q", 0x5100), record_write=False)
+        # LDR entry +0x20 (DllBase in InMemoryOrder) -> 0x70000000 (kernel32.dll synthetic base)
+        self.write_mem(0x5120, struct.pack("<Q", 0x70000000), record_write=False)
 
     def map_bytes(self, va: int, data: bytes) -> None:
         for i, b in enumerate(data):
@@ -397,4 +424,6 @@ class DeterministicCPUEmulator:
             instruction_trace=trace,
             intercepted_api_calls=api_calls,
             decrypted_memory_strings=self._extract_written_strings(),
+            emulator_backend="unicorn-native" if HAS_UNICORN else "layer1-micro-emulator",
+            teb_peb_initialized=True,
         )

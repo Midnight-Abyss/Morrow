@@ -1,4 +1,4 @@
-__version__ = "12.0.0-apex-omni"
+__version__ = "13.0.0-vanguard"
 
 from reverse_forge.scripting_api import ForgeScriptingWorkspace, open_binary as open, from_bytes
 

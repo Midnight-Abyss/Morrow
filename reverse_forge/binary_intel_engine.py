@@ -635,6 +635,7 @@ class BinaryIntelEngine:
         from reverse_forge.vuln_scanner_engine import BinaryVulnerabilityScannerEngine
         from reverse_forge.bytecode_clr_dex_wasm_engine import BytecodeManagedEngine
         from reverse_forge.config_crypto_extractor import ConfigAndCryptoExtractorEngine
+        from reverse_forge.archive_container_triage_engine import ArchiveContainerTriageEngine
         arch_str = str(self.metadata.get("architecture", "x64"))
         uni_res = UnifiedDecompilerPipeline(arch=arch_str).decompile_function_bytes(code_slice, base_va=base_va)
         vuln_rep = BinaryVulnerabilityScannerEngine().scan_binary(
@@ -701,6 +702,7 @@ class BinaryIntelEngine:
             "calling_convention": uni_res.calling_convention,
             "recovered_prototype": uni_res.recovered_prototype,
             "stack_frame_size_bytes": uni_res.stack_frame_size_bytes,
+            "container_triage": asdict(ArchiveContainerTriageEngine().triage_container(self.binary_bytes)),
             "bytecode_analysis": asdict(BytecodeManagedEngine().analyze_binary(self.binary_bytes)),
             "config_and_crypto": asdict(ConfigAndCryptoExtractorEngine().extract_all(self.binary_bytes)),
             "direct_syscalls": [
@@ -869,6 +871,31 @@ class BinaryIntelEngine:
                 summary_answer=f"Extracted {len(cfg_rep.custom_base64_tables)} Base64 table(s), {len(cfg_rep.c2_endpoints)} C2 endpoint(s), {len(cfg_rep.mutex_names)} mutex(es).",
                 total_matches=len(cfg_rep.custom_base64_tables) + len(cfg_rep.c2_endpoints) + len(cfg_rep.mutex_names) or 1,
                 results=[asdict(cfg_rep)],
+            )
+
+        # 4c-sexies. YARA / SIGMA / STIX Threat-Intel Rule Synthesis query
+        if any(w in ql for w in ("yara", "sigma", "stix", "ioc", "detection rule")):
+            from reverse_forge.yara_sigma_ioc_generator import YaraSigmaIOCGenerator
+            code_slice, _ = CorrelationEngine._resolve_disassembly_slice(self.binary_bytes, self.metadata)
+            bundle = YaraSigmaIOCGenerator().generate_all(self.binary_bytes, self.get_full_dossier(), code_slice=code_slice)
+            return SmartQueryAnswer(
+                query=q,
+                intent_classified="YARA_SIGMA_IOC_GENERATION",
+                summary_answer=f"Synthesized YARA rule '{bundle.rule_identifier}' ({len(bundle.high_specificity_strings)} high-specificity indicators) + SIGMA + STIX 2.1.",
+                total_matches=1,
+                results=[asdict(bundle)],
+            )
+
+        # 4c-septies. Layer-2 Bridge Export (IDA / Ghidra / Binary Ninja / x64dbg) query
+        if any(w in ql for w in ("bridge", "ida", "ghidra", "binja", "binary ninja", "x64dbg", "dd64")):
+            from reverse_forge.tier2_bridge_exporter import Tier2BridgeExporter
+            pkg = Tier2BridgeExporter().export_bridge_package(self.get_full_dossier())
+            return SmartQueryAnswer(
+                query=q,
+                intent_classified="LAYER2_BRIDGE_EXPORT",
+                summary_answer=f"Exported {pkg.total_annotations_exported} Layer-1 triage annotation(s) for IDA Pro, Ghidra, Binary Ninja, and x64dbg (.dd64).",
+                total_matches=max(1, pkg.total_annotations_exported),
+                results=[asdict(pkg)],
             )
 
         # 4d. Direct Syscalls query

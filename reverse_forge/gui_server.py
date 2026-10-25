@@ -412,6 +412,8 @@ footer {
     <button class="btn" onclick="runCPUEmulation()"><span>🚀 Emulate Entry (CPU)</span></button>
     <button class="btn" onclick="promptLivePatch()"><span>🩹 Live Patch Binary</span></button>
     <button class="btn" onclick="runVulnAudit()"><span>🛡 CWE Vuln Scan</span></button>
+    <button class="btn" onclick="runYaraGenerator()"><span>🧬 Generate YARA/SIGMA</span></button>
+    <button class="btn" onclick="runLayer2Bridge()"><span>🌉 Layer-2 Bridge</span></button>
     <button class="btn" onclick="exportCHeader()"><span>⬇ Export .h Header</span></button>
     <button class="btn" onclick="runFullPipeline()"><span>⚡ Execute 12-Stage Audit</span></button>
   </div>
@@ -850,6 +852,18 @@ function promptAddComment() {
   });
 }
 
+async function runYaraGenerator() {
+  if (!appData.currentBinaryPath) return;
+  document.getElementById("smart-query-input").value = "yara";
+  await runSmartQuery();
+}
+
+async function runLayer2Bridge() {
+  if (!appData.currentBinaryPath) return;
+  document.getElementById("smart-query-input").value = "bridge";
+  await runSmartQuery();
+}
+
 async function runCPUEmulation() {
   if (!appData.currentBinaryPath) return;
   document.getElementById("smart-query-input").value = "emulate";
@@ -1169,10 +1183,53 @@ class GUIWorkbenchHandler(http.server.BaseHTTPRequestHandler):
             self._json_response({
                 "status": "ready",
                 "engine": "R3V3R53//F0RG3",
-                "version": "12.0.0-apex-omni",
-                "active_engines": 68,
+                "version": "13.0.0-vanguard",
+                "active_engines": 71,
                 "default_binary": self.default_binary_path,
             })
+            return
+
+        elif path == "/api/yara":
+            bin_path = query.get("path", [self.default_binary_path or ""])[0]
+            if not bin_path or not os.path.exists(bin_path):
+                self._json_response({"status": "error", "error": "Invalid binary path"}, status=400)
+                return
+            from reverse_forge.yara_sigma_ioc_generator import YaraSigmaIOCGenerator
+            with open(bin_path, "rb") as f:
+                data = f.read(4 * 1024 * 1024)
+            intel = BinaryIntelEngine(data, filepath=bin_path)
+            code_slice, _ = CorrelationEngine._resolve_disassembly_slice(data, intel.metadata)
+            bundle = YaraSigmaIOCGenerator().generate_all(data, intel.get_full_dossier(), code_slice=code_slice)
+            self._json_response({"status": "ok", "detection_bundle": asdict(bundle)})
+            return
+
+        elif path == "/api/bridge":
+            bin_path = query.get("path", [self.default_binary_path or ""])[0]
+            if not bin_path or not os.path.exists(bin_path):
+                self._json_response({"status": "error", "error": "Invalid binary path"}, status=400)
+                return
+            from reverse_forge.tier2_bridge_exporter import Tier2BridgeExporter
+            with open(bin_path, "rb") as f:
+                data = f.read(4 * 1024 * 1024)
+            intel = BinaryIntelEngine(data, filepath=bin_path)
+            pkg = Tier2BridgeExporter().export_bridge_package(
+                intel.get_full_dossier(),
+                symbol_renames=self.project_db.symbol_renames,
+                analyst_comments=self.project_db.comments,
+            )
+            self._json_response({"status": "ok", "bridge_package": asdict(pkg)})
+            return
+
+        elif path == "/api/container":
+            bin_path = query.get("path", [self.default_binary_path or ""])[0]
+            if not bin_path or not os.path.exists(bin_path):
+                self._json_response({"status": "error", "error": "Invalid binary path"}, status=400)
+                return
+            from reverse_forge.archive_container_triage_engine import ArchiveContainerTriageEngine
+            with open(bin_path, "rb") as f:
+                data = f.read(16 * 1024 * 1024)
+            rep = ArchiveContainerTriageEngine().triage_container(data)
+            self._json_response({"status": "ok", "container_report": asdict(rep)})
             return
 
         elif path == "/api/emulate":
