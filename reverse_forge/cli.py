@@ -344,6 +344,25 @@ def main():
     td_p.add_argument("--div-addrs", required=True, help="Comma-separated hex addresses for divergent trace (e.g. '0x401000,0x401004,0x401020')")
     td_p.add_argument("--output", "-o", help="Optional path to write JSON differential trace report")
 
+    # streaming-triage (Phase 41: Zero-Copy Memory-Mapped Streaming PE Analyzer)
+    str_triage_p = subparsers.add_parser("streaming-triage", help="Zero-copy memory-mapped streaming PE triage for large binaries")
+    str_triage_p.add_argument("--input", "-i", required=True, help="Target PE binary artifact")
+    str_triage_p.add_argument("--output", "-o", help="Optional path to write JSON metadata report")
+
+    # ab-bench (Phase 41: Statistical A/B Benchmarking & Optimization Testing)
+    ab_p = subparsers.add_parser("ab-bench", help="Run empirical A/B statistical hypothesis test comparing triage variants")
+    ab_p.add_argument("--input", "-i", required=True, help="Target binary artifact")
+    ab_p.add_argument("--trials", "-n", type=int, default=10, help="Number of benchmark trials per variant (default: 10)")
+    ab_p.add_argument("--warmup", type=int, default=2, help="Number of warmup trials (default: 2)")
+    ab_p.add_argument("--output", "-o", help="Optional path to write JSON A/B experiment report")
+    ab_p.add_argument("--output-md", help="Optional path to write Markdown A/B report")
+
+    # gui (Phase 42: Modern Interactive Reverse Engineering Workbench)
+    gui_p = subparsers.add_parser("gui", help="Launch the IDA Pro-beating interactive GUI Workbench application")
+    gui_p.add_argument("--input", "-i", help="Initial binary artifact path to load")
+    gui_p.add_argument("--port", "-p", type=int, default=8080, help="Local HTTP server port (default: 8080)")
+    gui_p.add_argument("--no-browser", action="store_true", help="Do not automatically launch web browser")
+
     args = parser.parse_args()
     installer = ToolchainInstaller()
 
@@ -760,11 +779,12 @@ def main():
             "DistributedCorpusClusteringEngine", "SSALifterAndOptimizer",
             "ControlFlowRegionStructurer", "DatalogVSAEngine",
             "DeobfuscationEngine", "CppRTTIEngine", "FirmwareBaseEngine",
-            "UnwindFrameEngine", "TraceDiffEngine",
+            "UnwindFrameEngine", "TraceDiffEngine", "StreamingPEAnalyzer",
+            "BinaryABBenchmarker", "GUIWorkbenchServer",
         ]
         report = {
-            "version": "5.0.0-omega",
-            "phases_implemented": 40,
+            "version": "6.0.0-quantum",
+            "phases_implemented": 42,
             "internal_engines_count": len(internal_engines),
             "internal_engines_status": "ALL_READY",
             "external_toolchains": {
@@ -1031,6 +1051,40 @@ def main():
         ]
         rep = TraceDiffEngine().align_and_diff_traces(base_steps, div_steps)
         _write_or_print(asdict(rep), args.output, "Differential Execution Trace Alignment")
+
+    elif args.command == "streaming-triage":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.streaming_pe import StreamingPEAnalyzer
+        rep = StreamingPEAnalyzer(args.input).analyze(include_hashes=True)
+        _write_or_print(asdict(rep), args.output, "Streaming PE Triage")
+
+    elif args.command == "ab-bench":
+        _require_existing_file(args.input)
+        from dataclasses import asdict
+        from reverse_forge.ab_benchmarker import BinaryABBenchmarker
+        bench = BinaryABBenchmarker(args.input, trials=args.trials, warmup_runs=args.warmup)
+        print(f"[*] Executing A/B Statistical Benchmark on {args.input} (N={bench.trials} trials, warmup={bench.warmup_runs})...")
+        rep = bench.run_experiment()
+        rep_dict = asdict(rep)
+        del rep_dict["summary_markdown"]
+
+        if args.output:
+            with open(args.output, "w", encoding="utf-8") as f:
+                json.dump(rep_dict, f, indent=2)
+            print(f"[+] JSON A/B report saved to {args.output}")
+
+        if args.output_md:
+            with open(args.output_md, "w", encoding="utf-8") as f:
+                f.write(rep.summary_markdown)
+            print(f"[+] Markdown A/B report saved to {args.output_md}")
+
+        if not args.output and not args.output_md:
+            print("\n" + rep.summary_markdown)
+
+    elif args.command == "gui":
+        from reverse_forge.gui_server import start_gui_workbench
+        start_gui_workbench(port=args.port, open_browser=(not args.no_browser), binary_path=args.input)
 
 
 if __name__ == "__main__":
