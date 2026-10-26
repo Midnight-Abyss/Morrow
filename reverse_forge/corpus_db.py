@@ -4,12 +4,13 @@ Recursively scans directories or extracted firmware filesystems for executable a
 executes the 12-stage pipeline, and indexes all findings and hashes into a local SQLite database.
 """
 
-import contextlib
+from __future__ import annotations
+
 import json
 import os
 import sqlite3
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Iterator
+from typing import Any, Dict, List, Optional
 
 from reverse_forge.correlation_engine import CorrelationEngine
 from reverse_forge.pipeline import AutonomyLevel, PipelineStateMachine
@@ -20,17 +21,33 @@ class ArtifactKnowledgeBase:
 
     def __init__(self, db_path: str = "reverse_forge_kb.sqlite"):
         self.db_path = os.path.abspath(db_path)
+        self._conn: Optional[sqlite3.Connection] = None
         self._init_schema()
 
-    @contextlib.contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        try:
-            with conn:
-                yield conn
-        finally:
-            conn.close()
+    def _connect(self) -> sqlite3.Connection:
+        if self._conn is None:
+            self._conn = sqlite3.connect(self.db_path)
+            self._conn.row_factory = sqlite3.Row
+        return self._conn
+
+    def close(self) -> None:
+        """Close any cached or persistent database connection."""
+        if self._conn is not None:
+            try:
+                self._conn.close()
+            except Exception:
+                pass
+            self._conn = None
+
+    def __enter__(self) -> ArtifactKnowledgeBase:
+        self._connect()
+        return self
+
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        self.close()
 
     def _init_schema(self) -> None:
         with self._connect() as conn:
@@ -271,3 +288,18 @@ class BatchCorpusScanner:
         summary["last_batch_scanned_count"] = len(scanned)
         summary["last_batch_skipped_non_binary"] = skipped
         return summary
+
+    def close(self) -> None:
+        """Close underlying knowledge base connection if initialized."""
+        if self.kb:
+            self.kb.close()
+
+    def __enter__(self) -> BatchCorpusScanner:
+        return self
+
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        self.close()
+

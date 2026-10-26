@@ -410,20 +410,31 @@ class Session:
         if not os.path.exists(expanded) or not os.path.isfile(expanded):
             print(f"  {_red('Error:')} File not found: {expanded}")
             return False
-        from reverse_forge.binary_intel_engine import BinaryIntelEngine
-        with open(expanded, "rb") as f:
-            data = f.read()
-        self.target_path = expanded
-        self.target_intel = BinaryIntelEngine(data, filepath=expanded)
-        caps = self.target_intel.detect_capabilities()
-        ok_sym = "[+]" if sys.platform == "win32" else "✔"
-        print(f"\n  {_green(f'{ok_sym} Loaded active target:')} {_bold(os.path.basename(expanded))}")
-        print(f"    {_dim('Path:')}         {expanded}")
-        print(f"    {_dim('Format/Arch:')}  {_cyan(self.target_intel.format_name)} ({self.target_intel.metadata.get('architecture', 'unknown')})")
-        print(f"    {_dim('Size:')}         {len(data):,} bytes  ·  Entropy: {self.target_intel.metadata.get('entropy', 0.0)}")
-        print(f"    {_dim('Entry Point:')}  {_yellow(str(self.target_intel.metadata.get('entry_point', '0x0')))}")
-        print(f"    {_dim('Capabilities:')} {len(caps)} behavioral capability match(es) detected\n")
-        return True
+        try:
+            from reverse_forge.binary_intel_engine import BinaryIntelEngine
+            with open(expanded, "rb") as f:
+                data = f.read()
+
+            intel = BinaryIntelEngine(data, filepath=expanded)
+            if not isinstance(getattr(intel, "metadata", None), dict):
+                raise ValueError("BinaryIntelEngine did not produce valid metadata")
+
+            self.target_path = expanded
+            self.target_intel = intel
+            caps = self.target_intel.detect_capabilities()
+            ok_sym = "[+]" if sys.platform == "win32" else "✔"
+            print(f"\n  {_green(f'{ok_sym} Loaded active target:')} {_bold(os.path.basename(expanded))}")
+            print(f"    {_dim('Path:')}         {expanded}")
+            print(f"    {_dim('Format/Arch:')}  {_cyan(self.target_intel.format_name)} ({self.target_intel.metadata.get('architecture', 'unknown')})")
+            print(f"    {_dim('Size:')}         {len(data):,} bytes  ·  Entropy: {self.target_intel.metadata.get('entropy', 0.0)}")
+            print(f"    {_dim('Entry Point:')}  {_yellow(str(self.target_intel.metadata.get('entry_point', '0x0')))}")
+            print(f"    {_dim('Capabilities:')} {len(caps)} behavioral capability match(es) detected\n")
+            return True
+        except Exception as exc:
+            self.target_path = None
+            self.target_intel = None
+            print(f"  {_red('Error:')} Could not load binary: {exc}")
+            return False
 
     def elapsed(self) -> str:
         s = int(time.time() - self.start_time)
