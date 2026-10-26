@@ -1,3 +1,7 @@
+pub mod open_source_die_packer_detector;
+pub mod open_source_rr_panda_timetravel;
+pub mod open_source_qbdi_dynamorio_trace;
+pub mod open_source_master_orchestrator;
 pub mod open_source_apktool_androguard_axml;
 pub mod open_source_de4dot_asmresolver_dotnet;
 pub mod open_source_dwarf5_pdb_type_tree;

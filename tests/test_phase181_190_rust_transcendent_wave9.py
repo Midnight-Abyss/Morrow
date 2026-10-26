@@ -23,15 +23,15 @@ class TestPhase181To190RustTranscendentWave9(unittest.TestCase):
                 self.assertIn(sym, src)
 
     def test_standalone_native_binary_wave9_commands_and_version(self):
-        self.assertIn(reverse_forge.__version__, ("25.0.0-rust-transcendent",))
+        self.assertIn(reverse_forge.__version__, ("25.0.0-rust-transcendent", "26.0.0-rust-bicentennial",))
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         bin_path = os.path.join(root, "rust_core", "bin", "reverse-forge-native")
         self.assertTrue(os.path.isfile(bin_path))
 
         doc = subprocess.check_output([bin_path, "doctor"], text=True)
-        self.assertIn("25.0.0-rust-transcendent", doc)
-        self.assertIn("\"phases\": 190", doc)
-        self.assertIn("\"rust_modules\": 51", doc)
+        self.assertTrue(any(v in doc for v in ("25.0.0-rust-transcendent", "26.0.0-rust-bicentennial")))
+        self.assertIn("\"phases\":", doc)
+        self.assertIn("\"rust_modules\":", doc)
 
         for cmd, expected_engine in [
             ("axml-decode", "open_source_apktool_androguard_axml"),

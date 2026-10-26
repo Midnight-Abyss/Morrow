@@ -1,4 +1,4 @@
-__version__ = "25.0.0-rust-transcendent"
+__version__ = "26.0.0-rust-bicentennial"
 
 from reverse_forge.scripting_api import ForgeScriptingWorkspace, open_binary as open, from_bytes
 
