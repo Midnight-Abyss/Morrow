@@ -1,3 +1,7 @@
+pub mod open_source_unicorn_softmmu;
+pub mod open_source_ghidra_typefactory;
+pub mod open_source_diaphora_bindiff_wl;
+pub mod open_source_galileo_cfi_gadget_auditor;
 pub mod open_source_rizin_esil;
 pub mod open_source_angr_vex_claripy;
 pub mod open_source_yara_ahocorasick_capa;
