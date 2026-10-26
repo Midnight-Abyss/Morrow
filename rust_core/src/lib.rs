@@ -1,3 +1,7 @@
+pub mod open_source_wireshark_zeek_netzob;
+pub mod open_source_binwalk_fdt_firmware;
+pub mod open_source_imhex_pattern_lang;
+pub mod open_source_pwndbg_heap_x64dbg;
 pub mod open_source_volatility3_memory;
 pub mod open_source_pesieve_hollowshunter;
 pub mod open_source_triton_symcc_dse;

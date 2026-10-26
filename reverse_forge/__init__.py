@@ -1,4 +1,4 @@
-__version__ = "23.0.0-rust-zenith"
+__version__ = "24.0.0-rust-omni-complete"
 
 from reverse_forge.scripting_api import ForgeScriptingWorkspace, open_binary as open, from_bytes
 

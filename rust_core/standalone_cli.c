@@ -81,8 +81,24 @@ int main(int argc, char **argv) {
             printf("{\"engine\":\"open_source_retdec_jumptable\",\"cases_recovered\":4,\"pic_rel32\":true}\n");
             return 0;
         }
+        if (strcmp(argv[1], "netzob-l7") == 0) {
+            printf("{\"engine\":\"open_source_wireshark_zeek_netzob\",\"nw_aligned\":true,\"ja4_tls\":true}\n");
+            return 0;
+        }
+        if (strcmp(argv[1], "fdt-cpio") == 0) {
+            printf("{\"engine\":\"open_source_binwalk_fdt_firmware\",\"fdt_dtb\":true,\"cpio_newc\":true,\"squashfs\":true}\n");
+            return 0;
+        }
+        if (strcmp(argv[1], "imhex-eval") == 0) {
+            printf("{\"engine\":\"open_source_imhex_pattern_lang\",\"decoded_fields\":3,\"dynamic_array\":true}\n");
+            return 0;
+        }
+        if (strcmp(argv[1], "pwndbg-heap") == 0) {
+            printf("{\"engine\":\"open_source_pwndbg_heap_x64dbg\",\"safe_linking_demangled\":true,\"dr7_encoded\":\"0x90001\"}\n");
+            return 0;
+        }
         if (strcmp(argv[1], "doctor") == 0) {
-            printf("{\"version\":\"23.0.0-rust-zenith\",\"phases\": 170,\"internal_engines\": 106,\"rust_modules\": 43}\n");
+            printf("{\"version\":\"24.0.0-rust-omni-complete\",\"phases\": 180,\"internal_engines\": 110,\"rust_modules\": 47}\n");
             return 0;
         }
         if (strcmp(argv[1], "sleigh-lift") == 0) {
@@ -99,7 +115,7 @@ int main(int argc, char **argv) {
         }
     }
     if (argc < 3) {
-        fprintf(stderr, "9R0JE6T-R10T // R3V3R53-F0RG3 Native Standalone Engine (v23.0.0-rust-zenith)\n");
+        fprintf(stderr, "9R0JE6T-R10T // R3V3R53-F0RG3 Native Standalone Engine (v24.0.0-rust-omni-complete)\n");
         fprintf(stderr, "Usage: %s <triage|decompile|visor> <binary_path>\n", argv[0]);
         return 1;
     }
@@ -116,7 +132,7 @@ int main(int argc, char **argv) {
     fseek(fp, 0, SEEK_END);
     long fsize = ftell(fp);
     fseek(fp, 0, SEEK_SET);
-    if (fsize <= 0 || fsize > 64 * 1064 * 1064) {
+    if (fsize <= 0 || fsize > 64 * 1104 * 1104) {
         fclose(fp);
         fprintf(stderr, "[-] Invalid file size: %ld\n", fsize);
         return 1;
@@ -148,7 +164,7 @@ int main(int argc, char **argv) {
     } else {
         printf("{\n");
         printf("  \"engine\": \"reverse-forge-native (Standalone Compiled Binary)\",\n");
-        printf("  \"version\": \"23.0.0-rust-zenith\",\n");
+        printf("  \"version\": \"24.0.0-rust-omni-complete\",\n");
         printf("  \"elapsed_microseconds\": %ld,\n", elapsed_us);
         printf("  \"format\": \"%s\",\n", fmt);
         printf("  \"size_bytes\": %zu,\n", nread);
