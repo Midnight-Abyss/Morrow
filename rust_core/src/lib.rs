@@ -1,3 +1,6 @@
+pub mod web_studio_server;
+pub mod repl_canvas_corpus_gdb;
+pub mod open_source_sleigh_zydis_capstone;
 //! R3V3R53//F0RG3 — Complete 16-Category Native Rust Library Root & C-ABI FFI Bridge (`lib.rs`)
 //! Unifies all 16 categories of the Open-Source Reverse Engineering Toolkit into a single
 //! zero-copy, low-memory (`<1.5 MB` RSS) Native Rust crate (`reverse_forge_core`):

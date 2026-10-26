@@ -74,7 +74,7 @@ class TestPhase86To90NativeRustCoreAndPcodeSSA(unittest.TestCase):
             capture_output=True, text=True, check=True,
         )
         doc = json.loads(doc_proc.stdout)
-        self.assertIn(doc["version"], ("15.0.0-rust-titan", "16.0.0-omni-rust", "17.0.0-rust-dominion", "18.0.0-rust-sovereign"))
+        self.assertIn(doc["version"], ("15.0.0-rust-titan", "16.0.0-omni-rust", "17.0.0-rust-dominion", "18.0.0-rust-sovereign", "19.0.0-rust-singularity"))
         self.assertGreaterEqual(doc["phases_implemented"], 90)
         self.assertGreaterEqual(doc["internal_engines_count"], 75)
         self.assertEqual(doc["internal_engines_status"], "ALL_READY")

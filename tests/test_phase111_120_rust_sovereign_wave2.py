@@ -77,7 +77,7 @@ class TestPhase111To120RustSovereignWave2(unittest.TestCase):
             capture_output=True, text=True, check=True,
         )
         doc = json.loads(doc_proc.stdout)
-        self.assertEqual(doc["version"], "18.0.0-rust-sovereign")
+        self.assertIn(doc["version"], ("18.0.0-rust-sovereign", "19.0.0-rust-singularity"))
         self.assertEqual(doc["phases_implemented"], 120)
         self.assertEqual(doc["internal_engines_count"], 87)
         self.assertEqual(doc["internal_engines_status"], "ALL_READY")
