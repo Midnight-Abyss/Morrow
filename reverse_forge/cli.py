@@ -1004,7 +1004,7 @@ def main():
             "UnifiedDecompilerPipeline", "BinaryVulnerabilityScannerEngine", "BytecodeManagedEngine", "DeterministicCPUEmulator", "ABIAndStackFrameEngine", "ConfigAndCryptoExtractorEngine", "ArchiveContainerTriageEngine", "YaraSigmaIOCGenerator", "Tier2BridgeExporter", "UnderConstrainedMicroVisor", "MultiDecompilerFusionEngine", "LiveMemoryAndDumpEngine", "NativeRustAccelerator", "OmniToolkit16CatEngine", "RustPcapNetzobEngine", "RustImHexPatternEngine", "RustGhidraCollapseStructurer", "RustDeobfuscationFlossMbaEngine", "RustSymbolsRttiGolangPdbEngine", "RustTaintVsaVulnEngine", "RustYaraSigmaBridgeEngine", "RustDeepElfMachoEhFrameEngine", "RustGhidraRuleActionTypeLattice", "Rust12StagePipelineSarifSbomEngine", "RustUpxDe4dotCapaRizinEngine",
         ]
         report = {
-            "version": "21.0.0-rust-apex",
+            "version": "22.0.0-rust-eternal",
             "phases_implemented": 120,
             "internal_engines_count": len(internal_engines),
             "internal_engines_status": "ALL_READY",

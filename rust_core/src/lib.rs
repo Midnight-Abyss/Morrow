@@ -1,3 +1,7 @@
+pub mod open_source_frida_stalker_gum;
+pub mod open_source_wabt_binaryen_wasm;
+pub mod open_source_lief_binary_builder;
+pub mod open_source_cfr_fernflower_jvm;
 pub mod open_source_unicorn_softmmu;
 pub mod open_source_ghidra_typefactory;
 pub mod open_source_diaphora_bindiff_wl;

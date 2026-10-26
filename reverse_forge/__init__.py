@@ -1,4 +1,4 @@
-__version__ = "21.0.0-rust-apex"
+__version__ = "22.0.0-rust-eternal"
 
 from reverse_forge.scripting_api import ForgeScriptingWorkspace, open_binary as open, from_bytes
 

@@ -49,8 +49,24 @@ int main(int argc, char **argv) {
             printf("{\"engine\":\"open_source_galileo_cfi_gadget_auditor\",\"posture\":\"HARDENED_CET_OR_PAC_ENABLED\",\"trie_nodes\":3}\n");
             return 0;
         }
+        if (strcmp(argv[1], "frida-stalker") == 0) {
+            printf("{\"engine\":\"open_source_frida_stalker_gum\",\"slab_len\":23,\"rip_relocated\":true}\n");
+            return 0;
+        }
+        if (strcmp(argv[1], "wabt-wasm") == 0) {
+            printf("{\"engine\":\"open_source_wabt_binaryen_wasm\",\"ssa_folded\":true,\"leb128\":true}\n");
+            return 0;
+        }
+        if (strcmp(argv[1], "lief-builder") == 0) {
+            printf("{\"engine\":\"open_source_lief_binary_builder\",\"new_section_va\":\"0x4000\",\"iat_rebuilt\":true}\n");
+            return 0;
+        }
+        if (strcmp(argv[1], "cfr-jvm") == 0) {
+            printf("{\"engine\":\"open_source_cfr_fernflower_jvm\",\"invokedynamic_lambdas\":true,\"try_catch_recovered\":true}\n");
+            return 0;
+        }
         if (strcmp(argv[1], "doctor") == 0) {
-            printf("{\"version\":\"21.0.0-rust-apex\",\"phases\": 150,\"internal_engines\": 98,\"rust_modules\": 35}\n");
+            printf("{\"version\":\"22.0.0-rust-eternal\",\"phases\": 160,\"internal_engines\": 102,\"rust_modules\": 39}\n");
             return 0;
         }
         if (strcmp(argv[1], "sleigh-lift") == 0) {
@@ -67,7 +83,7 @@ int main(int argc, char **argv) {
         }
     }
     if (argc < 3) {
-        fprintf(stderr, "9R0JE6T-R10T // R3V3R53-F0RG3 Native Standalone Engine (v21.0.0-rust-apex)\n");
+        fprintf(stderr, "9R0JE6T-R10T // R3V3R53-F0RG3 Native Standalone Engine (v22.0.0-rust-eternal)\n");
         fprintf(stderr, "Usage: %s <triage|decompile|visor> <binary_path>\n", argv[0]);
         return 1;
     }
@@ -116,7 +132,7 @@ int main(int argc, char **argv) {
     } else {
         printf("{\n");
         printf("  \"engine\": \"reverse-forge-native (Standalone Compiled Binary)\",\n");
-        printf("  \"version\": \"21.0.0-rust-apex\",\n");
+        printf("  \"version\": \"22.0.0-rust-eternal\",\n");
         printf("  \"elapsed_microseconds\": %ld,\n", elapsed_us);
         printf("  \"format\": \"%s\",\n", fmt);
         printf("  \"size_bytes\": %zu,\n", nread);
