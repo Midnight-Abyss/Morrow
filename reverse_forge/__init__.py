@@ -1,4 +1,4 @@
-__version__ = "19.0.0-rust-singularity"
+__version__ = "20.0.0-rust-omega"
 
 from reverse_forge.scripting_api import ForgeScriptingWorkspace, open_binary as open, from_bytes
 

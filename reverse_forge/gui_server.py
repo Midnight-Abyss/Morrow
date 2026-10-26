@@ -1183,7 +1183,7 @@ class GUIWorkbenchHandler(http.server.BaseHTTPRequestHandler):
             self._json_response({
                 "status": "ready",
                 "engine": "R3V3R53//F0RG3",
-                "version": "19.0.0-rust-singularity",
+                "version": "20.0.0-rust-omega",
                 "active_engines": 87,
                 "default_binary": self.default_binary_path,
             })

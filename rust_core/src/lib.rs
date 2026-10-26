@@ -1,3 +1,7 @@
+pub mod open_source_rizin_esil;
+pub mod open_source_angr_vex_claripy;
+pub mod open_source_yara_ahocorasick_capa;
+pub mod open_source_jadx_ilspy_ast;
 pub mod web_studio_server;
 pub mod repl_canvas_corpus_gdb;
 pub mod open_source_sleigh_zydis_capstone;
