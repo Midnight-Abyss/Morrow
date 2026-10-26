@@ -1,3 +1,7 @@
+pub mod open_source_volatility3_memory;
+pub mod open_source_pesieve_hollowshunter;
+pub mod open_source_triton_symcc_dse;
+pub mod open_source_retdec_jumptable;
 pub mod open_source_frida_stalker_gum;
 pub mod open_source_wabt_binaryen_wasm;
 pub mod open_source_lief_binary_builder;
