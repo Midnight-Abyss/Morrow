@@ -1,3 +1,7 @@
+pub mod open_source_apktool_androguard_axml;
+pub mod open_source_de4dot_asmresolver_dotnet;
+pub mod open_source_dwarf5_pdb_type_tree;
+pub mod open_source_bsdiff_xdelta_patch;
 pub mod open_source_wireshark_zeek_netzob;
 pub mod open_source_binwalk_fdt_firmware;
 pub mod open_source_imhex_pattern_lang;
