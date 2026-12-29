@@ -383,16 +383,22 @@ class BinaryDomainEngine:
         return AddressImage("srec",memory,start,count)
 
     @classmethod
-    def parse_uf2(cls, data: bytes, max_image_bytes: int = 64*1024*1024) -> UF2Image:
-        """Parse a UF2 file holding exactly one family image."""
-        images = cls.parse_uf2_images(data, max_image_bytes)
+    def parse_uf2(
+        cls, data: bytes, max_image_bytes: int = 64*1024*1024,
+        max_blocks: int = 131072, max_families: int = 32768,
+    ) -> UF2Image:
+        """Parse one family image with explicit payload, block and family limits."""
+        images = cls.parse_uf2_images(data, max_image_bytes, max_blocks, max_families)
         if len(images) != 1:
             raise DomainFormatError(
                 f"UF2 file holds {len(images)} family images; use parse_uf2_images")
         return images[0]
 
     @staticmethod
-    def parse_uf2_images(data: bytes, max_image_bytes: int = 64*1024*1024) -> Tuple[UF2Image, ...]:
+    def parse_uf2_images(
+        data: bytes, max_image_bytes: int = 64*1024*1024,
+        max_blocks: int = 131072, max_families: int = 32768,
+    ) -> Tuple[UF2Image, ...]:
         """Parse every family image in a UF2 file, in order of first appearance.
 
         The UF2 specification numbers blocks per family: a bootloader disregards a
@@ -405,7 +411,12 @@ class BinaryDomainEngine:
         """
         if not data or len(data)%512:
             raise DomainFormatError("UF2 length must be a non-zero multiple of 512")
-        parsed, families = [], []
+        if max_image_bytes <= 0 or max_blocks <= 0 or max_families <= 0:
+            raise DomainFormatError("UF2 parser limits must be positive")
+        block_count = len(data) // 512
+        if block_count > max_blocks:
+            raise DomainFormatError("UF2 block count exceeds configured limit")
+        groups = {}
         payload_total, marker = 0, None
         for off in range(0,len(data),512):
             b=data[off:off+512]
@@ -428,17 +439,19 @@ class BinaryDomainEngine:
                     and (not flags&0x8000 or b[288:292]==b"\x04\xe3\x57\x99")):
                 marker=addr
                 continue
-            if fam is not None and fam not in families:
-                families.append(fam)
-            parsed.append((fam,no,total,addr,b[32:32+n]))
-        if len(families)>1 and any(entry[0] is None for entry in parsed):
-            raise DomainFormatError("UF2 blocks without a family ID are ambiguous in a multi-family file")
+            if fam not in groups and len(groups) >= max_families:
+                raise DomainFormatError("UF2 family count exceeds configured limit")
+            groups.setdefault(fam,[]).append((no,total,addr,b[32:32+n]))
+        if None in groups and len(groups)>1:
+            # Untagged blocks belong to the sole tagged family, if there is only one.
+            if len(groups)>2:
+                raise DomainFormatError("UF2 blocks without a family ID are ambiguous in a multi-family file")
+            untagged=groups.pop(None)
+            next(iter(groups.values())).extend(untagged)
         images=[]
-        for family in families or [None]:
+        for family,entries in groups.items():
             blocks, expected = {}, None
-            for fam,no,total,addr,payload in parsed:
-                if fam is not None and fam!=family:
-                    continue
+            for no,total,addr,payload in entries:
                 if expected is None:
                     expected=total
                 elif total!=expected:
