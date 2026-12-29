@@ -10,30 +10,31 @@
 5. [Append-only execution log](docs/continuity/EXECUTION_LOG.md)
 6. [Fresh ChatGPT session prompt](docs/continuity/SESSION_START_PROMPT.md)
 
-## Latest checkpoint — 2026-12-30
+## Latest verified checkpoint — 2026-12-30
 
-- Main remains `b7edb6905f17b3a787f3c84ed49fd4b926acac1f`; PR #99 is merged.
-- PR #100 is the UF2 lineage/provenance and RP2350 parser correction. Latest scope audit run `52601598010` passed: `ok: true`, **7 ready / 38 pending**. UF2 candidate rows have overall `license.status=unknown` until bundled third-party components are audited.
-- PR #100 hardened CI/iOS validation on the latest head was still running at the last refresh; do not merge until all required latest-head checks pass.
-- Active stacked work: [PR #102](https://github.com/Midnight-Abyss/Morrow/pull/102), branch `fix/ida-uf2-address-map-20261230`, based on PR #100. It implements NQ-040 in `IDAUniversalLoader`; it is not yet independently CI-qualified because its base is another feature branch.
+- Main: `899b455490cbab51d6c7c746f895862b464bf461`.
+- PR #100 merged: UF2 source-family lineage, pinned project licenses, architecture labels, RP2350-E10 parsing and address/byte oracle correction.
+- PR #102 merged: IDA UF2 sparse address sections, family-ID architecture detection and no inferred entrypoint.
+- Latest scope audit run `52601598010` passed: **7 ready / 38 pending**. UF2 remains a shortfall because the 23 candidate images have verified project LICENSE files but unaudited bundled-component coverage; their overall license status is unknown.
+- Post-merge main hardened CI run `52603031126` and iOS run `52603031544` were in progress at last refresh; ground-truth corpus run `52603031302` passed.
+- Active follow-up: [PR #103](https://github.com/Midnight-Abyss/Morrow/pull/103), branch `fix/uf2-family-metadata-20261230`.
 
-## NQ-040 implementation checkpoint
+## PR #103 — post-merge UF2 semantics follow-up
 
-- Reuses `BinaryDomainEngine.parse_uf2` for bounded validation rather than parsing block headers permissively a second time.
-- Preserves sparse address ranges as separate sections with compact normalized bytes, explicit section offsets and original virtual addresses.
-- Uses a canonical family-ID map: RP2040; RP2350 secure Arm, RISC-V and non-secure Arm; RP2 data partition; ESP32-S2/S3.
-- Unknown or absent family IDs remain unknown; data-partition family ID is non-executable with bitness 0.
-- UF2 does not encode an entrypoint; `entry_va=0` is the unavailable sentinel, not the lowest flash address.
-- Legacy `decode_uf2` tuple API remains for contiguous images and fails closed on sparse layouts; `inspect_and_load` preserves sparse sections.
-- Tests cover sparse ranges, E10 marker exclusion, RP2040/RP2350/ESP32/unknown/untagged IDs, multi-family and malformed inputs.
+- Pins the canonical family registry source to `microsoft/uf2/utils/uf2families.json` commit `70fdee51cf15a487526e88ada2d52346596f80af`.
+- Sets section permissions to `R-X` only for known executable architectures; unknown and non-executable RP2 data-partition sections are `R--`.
+- Excludes RP2 data-partition family ID `0xE48BFF58` from the executable firmware corpus acquisition path.
+- Adds regression assertions for section permissions and data-partition exclusion.
+- PR #103 requires fresh full CI before merge.
 
 ## Immediate next work
 
-1. Finish PR #100 latest-head hardened CI and iOS checks. If green, merge PR #100.
-2. Retarget PR #102 from PR #100's branch to `main`; run all required CI, review logs and merge only when green.
-3. Audit bundled components for the 23 UF2 candidates. Promote only fully covered artifacts to license-verified and rerun the scope audit.
-4. Continue NQ-041 Intel HEX with Nordic SoftDevice-aware licensing and NQ-042 WASM decoder hardening.
-5. Keep DTB/SREC and owner-gated sources blocked until their provenance, independent-oracle and licensing requirements are met.
+1. Validate PR #103 on its exact head; merge only after all required checks pass.
+2. Finish NQ-040 post-merge qualification on main (sparse ranges, family IDs, unknown/data sections, E10 marker, malformed/multi-family rejection).
+3. Audit bundled component licences for the 23 UF2 candidates. Promote only artifacts with complete component-level coverage; rerun scope audit before changing 7/45.
+4. NQ-041 Intel HEX with Nordic SoftDevice-aware licensing.
+5. NQ-042 WASM section/opcode hardening.
+6. DTB/SREC only with independent parser oracles and approved non-billable resources.
 
 ## Mandatory operating rules
 

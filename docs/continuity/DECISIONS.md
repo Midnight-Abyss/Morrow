@@ -172,3 +172,11 @@ This is the project decision record. Add new decisions with date, status, ration
 - **Decision:** represent each contiguous UF2 address range as an explicit section; never concatenate sparse payloads as though they were contiguous. Unknown family IDs remain unknown. UF2 does not encode an entrypoint, so the loader must not infer one from the lowest programmed address.
 - **Rationale:** compact normalized bytes alone lose virtual address gaps, and assigning the lowest flash address as entrypoint invents executable semantics. Family IDs also distinguish RP2350 secure Arm, RISC-V and non-secure Arm images.
 - **Consequence:** IDA loader uses the bounded UF2 parser, preserves section offsets/virtual addresses, uses `entry_va=0` as unavailable, and rejects multi-family/malformed layouts it cannot represent.
+
+
+## D-026 — UF2 section permissions follow executable architecture confidence
+- **Date:** 2026-12-30
+- **Status:** active
+- **Decision:** use `R-X` only when a known UF2 family ID maps to an executable architecture. Unknown family IDs and RP2 data-partition images must be represented as `R--`; RP2 data partitions are excluded from the executable firmware corpus.
+- **Rationale:** setting bitness 0 while marking sections executable is internally inconsistent and can cause downstream consumers to treat unknown/data bytes as code.
+- **Consequence:** loader section permissions derive from known bitness; corpus acquisition rejects family ID `0xE48BFF58`. Regression tests enforce both conditions.

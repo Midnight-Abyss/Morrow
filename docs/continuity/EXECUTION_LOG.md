@@ -358,3 +358,14 @@ Append new entries at the top. Do not rewrite prior checkpoints except to correc
 - **Tests:** valid full UF2 block, sparse ranges, E10 marker exclusion, RP2040/RP2350/ESP32/unknown/untagged family IDs, data partition, multi-family rejection and malformed block rejection.
 - **Validation:** PR #102 is stacked on PR #100 and has no independent main-target CI yet. Retarget after PR #100 merges; then run all required workflows and inspect logs before merge.
 - **Related gate:** PR #100's latest scope audit run `52601598010` passed with 7 ready / 38 pending. UF2 remains unqualified while artifact-level bundled-component licensing is unknown.
+
+
+## 2026-12-30 — PR #100/#102 merged; post-merge UF2 semantics follow-up opened
+
+- **Main:** `899b455490cbab51d6c7c746f895862b464bf461`.
+- **PR #100:** merged at `fd4dcf0cb1142c24520c6f54441342aeffd44798`.
+- **PR #102:** merged at `899b455490cbab51d6c7c746f895862b464bf461`.
+- **Qualification:** latest UF2 scope audit remains 7/45 ready, 38 pending; 23 UF2 rows remain artifact-license unknown because bundled components are unaudited.
+- **Post-merge review:** canonical UF2 family metadata was pinned to Microsoft/UF2 registry commit `70fdee51cf15a487526e88ada2d52346596f80af`. Review found section permissions remained `R-X` even when architecture/bitness was unknown or the RP2 data-partition family was non-executable; the acquisition helper also accepted that data-partition family as firmware.
+- **PR #103:** sets unknown/data partition sections to `R--`, excludes RP2 data partition from executable corpus acquisition, and adds regression tests. PR #103 validation is pending.
+- **Main workflows:** post-merge hardened CI `52603031126` and iOS `52603031544` were in progress; ground-truth `52603031302` passed.
