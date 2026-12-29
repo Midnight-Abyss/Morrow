@@ -37,6 +37,15 @@ class UF2Image:
         return len(self.data)
 
 
+# Canonical architecture labels for UF2 family IDs. Unknown IDs must remain unknown.
+UF2_FAMILY_ARCHITECTURES = {
+    0xE48BFF56: "ARM Cortex-M0+ (RP2040)",
+    0xE48BFF59: "ARM Cortex-M33 (RP2350)",
+    0xBFDD4EEE: "Xtensa LX7 (ESP32-S2)",
+    0xC47E5767: "Xtensa LX7 (ESP32-S3)",
+}
+
+
 @dataclass(frozen=True)
 class DTBHeader:
     total_size: int
