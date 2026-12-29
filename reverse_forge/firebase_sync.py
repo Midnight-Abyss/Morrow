@@ -547,14 +547,6 @@ def ensure_jwt_module() -> Any:
 
 jwt = ensure_jwt_module()
 
-try:
-    from google.cloud import firestore, storage
-    from google.oauth2 import service_account
-except ImportError:
-    firestore = None
-    storage = None
-    service_account = None
-
 logger = logging.getLogger("reverse_forge.firebase_sync")
 
 # Module-private CSPRNG secret used to seal cryptographically verified AuthUserContext instances.
@@ -1455,11 +1447,16 @@ class ProductionFirestoreStorageAdapter(PersistenceBackend):
                 "FIREBASE_SERVICE_ACCOUNT_KEY is missing or does not exist"
             )
 
-        if firestore is None or storage is None:
+        try:
+            # Imported here because it is slow, and every isolated parser worker
+            # would otherwise load the cloud and credential libraries it never uses.
+            from google.cloud import firestore, storage
+            from google.oauth2 import service_account
+        except ImportError as exc:
             raise RuntimeError(
                 "Production Google Cloud Firestore/Storage unavailable: "
                 "google-cloud-firestore or google-cloud-storage packages are not installed."
-            )
+            ) from exc
 
         try:
             if emulator_host:

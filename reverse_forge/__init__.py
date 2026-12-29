@@ -2,9 +2,14 @@ __version__ = "0.0.1"
 __version_info__ = (0, 0, 1)
 __authoritative_version__ = "0.0.1"
 
-from reverse_forge.firebase_sync import ensure_jwt_module as _ensure_jwt_module
+from importlib.util import find_spec as _find_spec
+import sys as _sys
 
-_ensure_jwt_module()
+if "jwt" not in _sys.modules and _find_spec("jwt") is None:
+    # Provide the embedded JWT engine as `jwt` when PyJWT is not installed.
+    from reverse_forge.firebase_sync import ensure_jwt_module as _ensure_jwt_module
+
+    _ensure_jwt_module()
 
 from reverse_forge.scripting_api import ForgeScriptingWorkspace, open_binary as open, from_bytes
 
