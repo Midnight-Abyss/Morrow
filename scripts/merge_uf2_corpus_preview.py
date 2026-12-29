@@ -10,6 +10,7 @@ import sys
 
 CAPABILITY_ID = "uf2"
 SOURCE_MANIFEST = "training_data/manifests/uf2_upstream_corpus.json"
+CORPUS_ID_PREFIX = "uf2:"
 
 
 def merge_documents(scope_evidence: dict, scope_45x10: dict, corpus: dict) -> tuple[dict, dict]:
@@ -43,6 +44,15 @@ def merge_documents(scope_evidence: dict, scope_45x10: dict, corpus: dict) -> tu
     capabilities = {item["capability_id"]: item for item in scope_45x10.get("capabilities", [])}
     if CAPABILITY_ID not in domains or CAPABILITY_ID not in capabilities:
         raise ValueError(f"missing capability in base manifests: {CAPABILITY_ID}")
+    # Re-importing replaces this corpus's earlier rows; other rows are untouched.
+    domain = domains[CAPABILITY_ID]
+    previous = domain.get("evidence", [])
+    domain["evidence"] = [
+        row for row in previous
+        if not str(row.get("evidence_id", "")).startswith(CORPUS_ID_PREFIX)
+    ]
+    replaced = len(previous) - len(domain["evidence"])
+
     all_ids = {
         row.get("evidence_id")
         for domain in domains.values()
@@ -51,19 +61,18 @@ def merge_documents(scope_evidence: dict, scope_45x10: dict, corpus: dict) -> tu
     if any(row.get("evidence_id") in all_ids for row in evidence_rows):
         raise ValueError("duplicate UF2 evidence ID in base ledger")
 
-    domain = domains[CAPABILITY_ID]
-    domain.setdefault("evidence", []).extend(evidence_rows)
+    domain["evidence"].extend(evidence_rows)
     domain["analysis_revision"] = corpus["analysis_revision"]
 
     capability = capabilities[CAPABILITY_ID]
     added = len(evidence_rows)
-    capability["upstream_binary_samples"] = int(capability.get("upstream_binary_samples", 0)) + added
-    capability["current_evidence_units"] = int(capability.get("current_evidence_units", 0)) + added
+    delta = added - replaced
+    capability["upstream_binary_samples"] = int(capability.get("upstream_binary_samples", 0)) + delta
+    capability["current_evidence_units"] = int(capability.get("current_evidence_units", 0)) + delta
     capability["evidence_class"] = "mixed"
     capability["evidence_note"] = (
-        f"{added} license-verified upstream UF2 firmware images from three organisations "
-        "(MicroPython, Adafruit, Pimoroni) and four source families, plus ten generated "
-        "UF2 fixtures."
+        f"{added} upstream UF2 firmware images with verified project licences from "
+        f"{len(families)} independent source families, plus ten generated UF2 fixtures."
     )
     capability["status"] = "target_met"
 

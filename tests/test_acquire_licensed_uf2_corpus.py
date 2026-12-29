@@ -60,6 +60,32 @@ def test_sources_span_three_organisations_and_three_families():
     assert len({name for source in MODULE.SOURCES for name, _ in source["artifacts"]}) >= 10
 
 
+def test_micropython_derivatives_share_one_source_family():
+    root = "https://github.com/micropython/micropython"
+    by_project = {source["project"]: source["family"] for source in MODULE.SOURCES}
+    assert by_project["adafruit/circuitpython"] == root
+    assert by_project["pimoroni/pimoroni-pico"] == root
+    independent = {source["family"] for source in MODULE.SOURCES} - {root}
+    assert len(independent) >= 3
+
+
+def test_each_image_is_pinned_to_its_own_release_commit():
+    for source in MODULE.SOURCES:
+        assert len(source["revision"]) == 40 and int(source["revision"], 16)
+        assert f"/{source['revision']}/LICENSE" in source["license_url"]
+        version = source["tag"].removeprefix("debugprobe-").removeprefix("v")
+        for name, url in source["artifacts"]:
+            assert version in url, (name, source["tag"])
+
+
+def test_architecture_comes_from_the_image_family_id():
+    assert "RP2040" in MODULE.architecture_for([0xE48BFF56])
+    assert "ESP32-S3" in MODULE.architecture_for([0xC47E5767])
+    for unknown in ([], [0x12345678], [0xE48BFF56, 0xE48BFF59]):
+        with pytest.raises(ValueError, match="unrecognised UF2 family"):
+            MODULE.architecture_for(unknown)
+
+
 def test_make_evidence_records_verified_license_and_upstream_class():
     record = MODULE.make_evidence(
         "uf2:example:image.uf2",

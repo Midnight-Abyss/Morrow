@@ -71,6 +71,25 @@ def test_merge_adds_fourteen_upstream_uf2_samples():
     assert scope["evidence_units"] == 24
 
 
+def test_reimport_replaces_prior_corpus_rows_without_double_counting():
+    ledger, scope = _base_documents()
+    first = _corpus()
+    for row in first["evidence"]:
+        row["evidence_id"] = "uf2:" + row["evidence_id"]
+    ledger, scope = MODULE.merge_documents(ledger, scope, first)
+    ledger["domains"][0]["evidence"].append({"evidence_id": "unrelated-row"})
+    second = _corpus(rows=12)
+    for row in second["evidence"]:
+        row["evidence_id"] = "uf2:" + row["evidence_id"]
+    ledger, scope = MODULE.merge_documents(ledger, scope, second)
+    ids = [row["evidence_id"] for row in ledger["domains"][0]["evidence"]]
+    assert len(ids) == len(set(ids)) == 13
+    assert "unrelated-row" in ids
+    assert scope["capabilities"][0]["upstream_binary_samples"] == 12
+    assert scope["capabilities"][0]["current_evidence_units"] == 22
+    assert scope["evidence_units"] == 22
+
+
 def test_merge_rejects_duplicate_evidence_ids():
     ledger, scope = _base_documents()
     ledger["domains"][0]["evidence"].append({"evidence_id": "uf2-0"})
