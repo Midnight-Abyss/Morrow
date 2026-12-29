@@ -43,8 +43,9 @@ def test_missing_empty_and_truncated_files_are_not_runnable(tmp_path):
 
 def test_windows_build_is_found_by_exe_suffix(tmp_path, monkeypatch):
     monkeypatch.setattr(native_cli.sys, "platform", "win32")
-    (tmp_path / "tool").write_bytes(HEADERS["elf-x64"])
-    (tmp_path / "tool.exe").write_bytes(HEADERS["pe"])
+    for name, header in (("tool", "elf-x64"), ("tool.exe", "pe")):
+        (tmp_path / name).write_bytes(HEADERS[header])
+        (tmp_path / name).chmod(0o755)
     assert native_cli.find_native_cli([str(tmp_path / "tool")]) == str(tmp_path / "tool.exe")
 
 
