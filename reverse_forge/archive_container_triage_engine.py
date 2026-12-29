@@ -31,6 +31,7 @@ import zlib
 
 from reverse_forge.correlation_engine import CorrelationEngine
 from reverse_forge.pe_analyzer import PEAnalyzer
+from reverse_forge.zip_names import effective_member_name, stored_member_name
 
 
 
@@ -250,7 +251,7 @@ class ArchiveContainerTriageEngine:
     @staticmethod
     def _member_triage_priority(info: zipfile.ZipInfo) -> int:
         # Prioritize Android manifests and executable payloads within bounded inspection.
-        name = info.filename.replace("\\", "/").lower()
+        name = effective_member_name(info).replace("\\", "/").lower()
         if name == "androidmanifest.xml":
             return 0
         if name.endswith(".dex"):
@@ -465,12 +466,13 @@ class ArchiveContainerTriageEngine:
                 )
                 for _, info in prioritized_infos[:self.MAX_INSPECTED_MEMBERS]:
                     self._checkpoint(cancel_check)
-                    if not info.filename:
+                    effective_name = effective_member_name(info)
+                    if not effective_name:
                         indicators.append("Skipped ZIP member with an empty filename")
                         continue
 
-                    original_name = info.filename
-                    normalized_name = original_name.replace("\\", "/")
+                    original_name = stored_member_name(info)
+                    normalized_name = effective_name.replace("\\", "/")
                     canonical_name = posixpath.normpath(normalized_name)
                     path_key = canonical_name
                     casefold_key = canonical_name.casefold()
@@ -520,7 +522,7 @@ class ArchiveContainerTriageEngine:
                         indicators.append(
                             f"Archive contains special/reparse member: '{original_name[:1024]}'"
                         )
-                    if info.is_dir():
+                    if effective_name.endswith("/"):
                         continue
                     if info.flag_bits & 0x1:
                         encrypted_members += 1
@@ -532,7 +534,7 @@ class ArchiveContainerTriageEngine:
                     comp_sz = max(1, info.compress_size)
                     uncomp_sz = max(0, info.file_size)
                     ratio = uncomp_sz / comp_sz
-                    member_name = info.filename[:1024]
+                    member_name = original_name[:1024]
 
                     if (
                         ratio > self.MAX_COMPRESSION_RATIO
@@ -600,7 +602,7 @@ class ArchiveContainerTriageEngine:
                     fmt = ce.identify_format(raw_member)
 
                     notes: List[str] = list(member_notes)
-                    fname_lower = info.filename.lower()
+                    fname_lower = effective_name.lower()
                     if fname_lower == "androidmanifest.xml":
                         has_manifest = True
                         manifest_payload = raw_member

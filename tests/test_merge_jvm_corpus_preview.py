@@ -1,4 +1,6 @@
+import copy
 import importlib.util
+import json
 import pathlib
 
 import pytest
@@ -70,3 +72,32 @@ def test_merge_rejects_duplicate_evidence_ids():
     ledger["domains"][0]["evidence"].append({"evidence_id": "jar-0"})
     with pytest.raises(ValueError, match="duplicate JVM evidence ID"):
         MODULE.merge_documents(ledger, scope, _corpus())
+
+
+def _recorded_documents():
+    """The real ledger, plus a corpus holding the same rows it already records."""
+    manifests = ROOT / "training_data" / "manifests"
+    ledger = json.loads((manifests / "scope_evidence_v2.json").read_text(encoding="utf-8"))
+    scope = json.loads((manifests / "scope_45x10.json").read_text(encoding="utf-8"))
+    rows = [
+        copy.deepcopy(row) for domain in ledger["domains"]
+        if domain["capability_id"] in ("jvm_jar", "jvm_class") for row in domain["evidence"]
+    ]
+    corpus = {"analysis_revision": "new-revision", "created_at_utc": "2026-12-30T00:00:00Z", "evidence": rows}
+    return ledger, scope, corpus
+
+
+def test_reimporting_the_recorded_corpus_does_not_inflate_counts():
+    ledger, scope, corpus = _recorded_documents()
+    before_rows = {d["capability_id"]: d["evidence"] for d in copy.deepcopy(ledger)["domains"]}
+    before_units = {c["capability_id"]: c.get("current_evidence_units") for c in scope["capabilities"]}
+    ledger, scope = MODULE.merge_documents(ledger, scope, corpus)
+    assert {d["capability_id"]: d["evidence"] for d in ledger["domains"]} == before_rows
+    assert {c["capability_id"]: c.get("current_evidence_units") for c in scope["capabilities"]} == before_units
+
+
+def test_reimport_rejects_changed_bytes_under_a_recorded_release():
+    ledger, scope, corpus = _recorded_documents()
+    corpus["evidence"][0]["sha256"] = "0" * 64
+    with pytest.raises(ValueError, match="artifact changed since it was recorded"):
+        MODULE.merge_documents(ledger, scope, corpus)

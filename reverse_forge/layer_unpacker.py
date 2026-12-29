@@ -12,6 +12,8 @@ import tarfile
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
+from reverse_forge.zip_names import effective_member_name
+
 
 @dataclass
 class ExtractedLayer:
@@ -101,9 +103,10 @@ class LayerUnpacker:
         manifest_entries = {}
         with zipfile.ZipFile(jar_path, "r") as z:
             for item in z.infolist():
-                if item.filename.endswith(".class"):
-                    classes.append(item.filename)
-                elif item.filename == "META-INF/MANIFEST.MF":
+                name = effective_member_name(item)
+                if name.endswith(".class"):
+                    classes.append(name)
+                elif name == "META-INF/MANIFEST.MF":
                     try:
                         for line in z.read(item).decode("utf-8", errors="ignore").splitlines():
                             if ":" in line:

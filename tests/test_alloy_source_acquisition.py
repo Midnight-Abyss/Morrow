@@ -5,6 +5,7 @@ import os
 import tempfile
 import unittest
 import zipfile
+from pathlib import Path
 
 import reverse_forge.live_domain_data as MODULE
 
@@ -133,11 +134,11 @@ class AlloySourceAcquisitionTests(unittest.TestCase):
         old_digest = MODULE.OQMD_FALLBACK_SHA256
         old_env = os.environ.get("MORROW_OQMD_FALLBACK_SNAPSHOT")
         try:
-            with tempfile.NamedTemporaryFile() as stream:
-                stream.write(raw)
-                stream.flush()
+            with tempfile.TemporaryDirectory() as directory:
+                snapshot = Path(directory) / "oqmd.json"
+                snapshot.write_bytes(raw)
                 MODULE.OQMD_FALLBACK_SHA256 = hashlib.sha256(raw).hexdigest()
-                os.environ["MORROW_OQMD_FALLBACK_SNAPSHOT"] = stream.name
+                os.environ["MORROW_OQMD_FALLBACK_SNAPSHOT"] = str(snapshot)
                 snapshots, added = {}, []
 
                 def failed_fetch(*args, **kwargs):

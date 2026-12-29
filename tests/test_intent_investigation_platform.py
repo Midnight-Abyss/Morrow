@@ -6,6 +6,7 @@ Unit & Integration Test Suite for Intent-Driven Reverse Engineering Platform
 import ctypes
 import json
 import os
+import sys
 import tempfile
 import time
 import unittest
@@ -31,6 +32,10 @@ from reverse_forge.investigation_workflow import (
     InvestigationWorkflowEngine,
     investigation_engine,
 )
+
+
+# A native executable that exists on every platform; it is only ever read.
+NATIVE_TARGET = "/bin/ls" if os.path.exists("/bin/ls") else sys.executable
 
 
 class TestCapabilityRegistry(unittest.TestCase):
@@ -466,7 +471,7 @@ class TestIntentRESTApiEndpoints(unittest.TestCase):
             f"{self.base_url}/api/investigate/compile",
             data=json.dumps({
                 "intent": "Find buffer overflow in stack memory",
-                "path": "/bin/ls"
+                "path": NATIVE_TARGET
             }).encode("utf-8"),
             headers={"Content-Type": "application/json", "Origin": self.origin, "Authorization": f"Bearer {self.auth_token}"}
         )
@@ -482,7 +487,7 @@ class TestIntentRESTApiEndpoints(unittest.TestCase):
 
         start_req = urllib.request.Request(
             f"{self.base_url}/api/investigate/start",
-            data=json.dumps({"intent": "map architecture", "path": "/bin/ls"}).encode("utf-8"),
+            data=json.dumps({"intent": "map architecture", "path": NATIVE_TARGET}).encode("utf-8"),
             headers={
                 "Content-Type": "application/json",
                 "Origin": self.origin,
@@ -522,7 +527,7 @@ class TestIntentRESTApiEndpoints(unittest.TestCase):
             f"{self.base_url}/api/investigate/start",
             data=json.dumps({
                 "intent": "Map important functions and architecture layout",
-                "path": "/bin/ls"
+                "path": NATIVE_TARGET
             }).encode("utf-8"),
             headers={
                 "Content-Type": "application/json",

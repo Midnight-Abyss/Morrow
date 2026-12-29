@@ -10,6 +10,7 @@ import sys
 
 
 FORMAT_TO_DOMAIN = {"JAR": "jvm_jar", "JVM Class": "jvm_class"}
+CORPUS_ID_PREFIXES = {"jvm_jar": "maven-jvm-jar:", "jvm_class": "maven-jvm-class:"}
 
 
 def merge_documents(scope_evidence: dict, scope_45x10: dict, corpus: dict) -> tuple[dict, dict]:
@@ -25,18 +26,36 @@ def merge_documents(scope_evidence: dict, scope_45x10: dict, corpus: dict) -> tu
 
     domains = {item["capability_id"]: item for item in scope_evidence.get("domains", [])}
     capabilities = {item["capability_id"]: item for item in scope_45x10.get("capabilities", [])}
-    all_ids = {row.get("evidence_id") for domain in domains.values() for row in domain.get("evidence", [])}
+    replaced = {}
     for capability_id, rows in by_domain.items():
         if capability_id not in domains or capability_id not in capabilities:
             raise ValueError(f"missing capability in base manifests: {capability_id}")
+        # Re-importing replaces this corpus's earlier rows; other rows are untouched.
+        domain = domains[capability_id]
+        previous = {
+            row["evidence_id"]: row for row in domain.get("evidence", [])
+            if str(row.get("evidence_id", "")).startswith(CORPUS_ID_PREFIXES[capability_id])
+        }
+        for row in rows:
+            earlier = previous.get(row.get("evidence_id"))
+            if earlier is not None and earlier.get("sha256") != row.get("sha256"):
+                # A published release is immutable, so changed bytes need a human.
+                raise ValueError(f"artifact changed since it was recorded: {row['evidence_id']}")
+        kept = [row for row in domain.get("evidence", []) if row.get("evidence_id") not in previous]
+        replaced[capability_id] = len(domain.get("evidence", [])) - len(kept)
+        domain["evidence"] = kept
+
+    all_ids = {row.get("evidence_id") for domain in domains.values() for row in domain.get("evidence", [])}
+    for capability_id, rows in by_domain.items():
         if any(row.get("evidence_id") in all_ids for row in rows):
             raise ValueError(f"duplicate JVM evidence ID in base ledger: {capability_id}")
         domains[capability_id].setdefault("evidence", []).extend(rows)
         domains[capability_id]["analysis_revision"] = corpus["analysis_revision"]
 
         capability = capabilities[capability_id]
-        capability["current_evidence_units"] = int(capability.get("current_evidence_units", 0)) + 10
-        capability["upstream_binary_samples"] = int(capability.get("upstream_binary_samples", 0)) + 10
+        added = len(rows) - replaced[capability_id]
+        capability["current_evidence_units"] = int(capability.get("current_evidence_units", 0)) + added
+        capability["upstream_binary_samples"] = int(capability.get("upstream_binary_samples", 0)) + added
         capability["evidence_class"] = "mixed"
         capability["evidence_note"] = (
             "Ten Apache-2.0 licensed upstream Maven artifacts and ten generated fixtures; "
