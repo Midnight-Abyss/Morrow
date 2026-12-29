@@ -74,7 +74,7 @@ IDA_SUPPORTED_FORMATS_CATALOG: List[Dict[str, str]] = [
     {"id": "ihex", "name": "Intel HEX Microcontroller Firmware", "exts": ".hex, .ihex, .ihx", "magic": ":LLAAAATT...", "family": "Firmware / ROM"},
     {"id": "srec", "name": "Motorola S-Record Firmware Image", "exts": ".srec, .s19, .s28, .s37, .mot", "magic": "S0 / S1 / S2 / S3", "family": "Firmware / ROM"},
     {"id": "ti_txt", "name": "TI-TXT MSP430 / C2000 Firmware", "exts": ".txt", "magic": "@ADDR ...", "family": "Firmware / ROM"},
-    {"id": "uf2", "name": "UF2 Microcontroller Flash Image (RP2040 / STM32)", "exts": ".uf2", "magic": "55 46 32 0A (UF2\\n)", "family": "Firmware / ROM"},
+    {"id": "uf2", "name": "UF2 Microcontroller Flash Image (family-ID aware)", "exts": ".uf2", "magic": "55 46 32 0A (UF2\\n)", "family": "Firmware / ROM"},
     {"id": "uboot", "name": "U-Boot Legacy uImage & FIT / Flattened Device Tree", "exts": ".uimg, .itb, .dtb", "magic": "27 05 19 56 / D0 0D FE ED", "family": "Embedded Bootloader"},
     {"id": "android_boot", "name": "Android Boot / Vendor Boot Image", "exts": "boot.img, recovery.img", "magic": "41 4E 44 52 4F 49 44 21", "family": "Mobile Firmware"},
     {"id": "uefi_te", "name": "UEFI Firmware Volume (_FVH) & Terse Executable (TE)", "exts": ".fd, .rom, .te, .efi", "magic": "5F 46 56 48 / 56 5A (VZ)", "family": "UEFI / BIOS"},
