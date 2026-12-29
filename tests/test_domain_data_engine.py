@@ -297,6 +297,16 @@ def test_uf2_untagged_blocks_join_the_sole_tagged_family():
         assert (image.family_id, image.blocks, image.data) == (7, 2, {0: 65, 1: 66})
 
 
+def test_uf2_parser_enforces_block_and_family_limits():
+    raw = _uf2(0, 1, 0, b"A", 1) + _uf2(0, 1, 0, b"B", 2)
+    with pytest.raises(DomainFormatError, match="block count exceeds"):
+        E.parse_uf2_images(raw, max_blocks=1)
+    with pytest.raises(DomainFormatError, match="family count exceeds"):
+        E.parse_uf2_images(raw, max_families=1)
+    with pytest.raises(DomainFormatError, match="limits must be positive"):
+        E.parse_uf2_images(raw, max_families=0)
+
+
 def test_uf2_many_families_are_grouped_in_linear_time():
     """Work must scale with blocks, not blocks x families (crafted-input stall)."""
     import sys
