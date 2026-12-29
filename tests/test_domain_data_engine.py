@@ -290,6 +290,40 @@ def test_uf2_blocks_are_numbered_per_family():
         E.parse_uf2(raw)
 
 
+def test_uf2_untagged_blocks_join_the_sole_tagged_family():
+    for raw in (_uf2(0, 2, 0, b"A") + _uf2(1, 2, 1, b"B", 7),
+                _uf2(0, 2, 0, b"A", 7) + _uf2(1, 2, 1, b"B")):
+        image = E.parse_uf2(raw)
+        assert (image.family_id, image.blocks, image.data) == (7, 2, {0: 65, 1: 66})
+
+
+def test_uf2_many_families_are_grouped_in_linear_time():
+    """Work must scale with blocks, not blocks x families (crafted-input stall)."""
+    import sys
+    lines = 0
+
+    def trace(frame, event, arg):
+        nonlocal lines
+        if frame.f_code.co_name != "parse_uf2_images":
+            return None
+        lines += event == "line"
+        return trace
+
+    def cost(count):
+        nonlocal lines
+        raw = b"".join(_uf2(0, 1, 0, b"A", family) for family in range(1, count + 1))
+        lines, previous = 0, sys.gettrace()
+        sys.settrace(trace)
+        try:
+            images = E.parse_uf2_images(raw)
+        finally:
+            sys.settrace(previous)
+        assert [image.family_id for image in images] == list(range(1, count + 1))
+        return lines
+
+    assert cost(400) < 3 * cost(200)
+
+
 def test_uf2_family_images_are_validated_independently():
     good = _uf2(0, 1, 0, b"A", 1)
     with pytest.raises(DomainFormatError, match="incomplete"):
