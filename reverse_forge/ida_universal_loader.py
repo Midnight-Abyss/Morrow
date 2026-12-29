@@ -206,12 +206,15 @@ class IDAUniversalLoader:
             })
 
         family_id = image.family_id
-        architecture = UF2_FAMILY_ARCHITECTURES.get(
-            family_id,
-            f"Unknown UF2 family ID 0x{family_id:08x}" if family_id is not None
-            else "Unknown UF2 family (no family ID)",
-        )
-        known_family = family_id in UF2_FAMILY_ARCHITECTURES
+        family_metadata = UF2_FAMILY_ARCHITECTURES.get(family_id)
+        if family_metadata is None:
+            architecture = (
+                f"Unknown UF2 family ID 0x{family_id:08x}" if family_id is not None
+                else "Unknown UF2 family (no family ID)"
+            )
+            bitness, endianness = 0, "unknown"
+        else:
+            architecture, bitness, endianness = family_metadata
         base_va = runs[0][0]
         # UF2 carries target addresses, not an executable entrypoint. Zero is the
         # documented unavailable sentinel; never infer entry_va from base_va.
@@ -226,7 +229,7 @@ class IDAUniversalLoader:
             notes.append(f"RP2350-E10 marker excluded from firmware at {hex(image.e10_marker_address)}.")
         return (
             bytes(normalized), base_va, entry_va, sections, architecture,
-            32 if known_family else 0, "little" if known_family else "unknown", notes,
+            bitness, endianness, notes,
         )
 
     @classmethod
