@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import sqlite3
+from contextlib import contextmanager
 import time
 from pathlib import Path
 from typing import Any
@@ -48,23 +49,33 @@ class InvestigationSessionStore:
         except OSError:
             pass
 
+    @contextmanager
     def _connect(self):
+        """Yield a transaction that commits or rolls back, then always closes.
+
+        ``with sqlite3.connect(...)`` only ends the transaction. The open handle
+        it leaves behind blocks deleting or replacing the database on Windows.
+        """
         if self.path.exists() and self.path.is_symlink():
             raise ValueError("Session database cannot be a symbolic link")
         conn = sqlite3.connect(str(self.path), timeout=15)
         try:
-            os.chmod(self.path, 0o600)
-            for suffix in ("-wal", "-shm"):
-                sidecar = Path(str(self.path) + suffix)
-                if sidecar.exists():
-                    os.chmod(sidecar, 0o600)
-        except OSError:
-            pass
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys=ON")
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("PRAGMA synchronous=FULL")
-        return conn
+            try:
+                os.chmod(self.path, 0o600)
+                for suffix in ("-wal", "-shm"):
+                    sidecar = Path(str(self.path) + suffix)
+                    if sidecar.exists():
+                        os.chmod(sidecar, 0o600)
+            except OSError:
+                pass
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA foreign_keys=ON")
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=FULL")
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def _initialize(self):
         with self._connect() as conn:

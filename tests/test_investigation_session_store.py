@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -69,7 +70,7 @@ class TestInvestigationSessionStore(unittest.TestCase):
             store.checkpoint({"session_id": "inv_tamper", "session_schema_version": 2, "status": "PARTIAL"},
                              target_sha256="b" * 64)
             import sqlite3
-            with sqlite3.connect(db) as conn:
+            with closing(sqlite3.connect(db)) as conn, conn:
                 conn.execute("UPDATE session_events SET event_json='{}' WHERE session_id='inv_tamper'")
             self.assertFalse(store.verify_chain("inv_tamper")["valid"])
 
@@ -83,7 +84,7 @@ class TestInvestigationSessionStore(unittest.TestCase):
             )
             import hashlib
             import json
-            with sqlite3.connect(db) as conn:
+            with closing(sqlite3.connect(db)) as conn, conn:
                 row = conn.execute(
                     "SELECT checkpoint_json FROM sessions WHERE session_id='inv_nonfinite'"
                 ).fetchone()
@@ -106,7 +107,7 @@ class TestInvestigationSessionStore(unittest.TestCase):
                 {"session_id": "inv_bad_event", "session_schema_version": 2, "status": "PARTIAL"},
                 target_sha256="1" * 64,
             )
-            with sqlite3.connect(db) as conn:
+            with closing(sqlite3.connect(db)) as conn, conn:
                 conn.execute(
                     "UPDATE session_events SET event_json=? WHERE session_id='inv_bad_event'",
                     ('{"bad":NaN}',),
@@ -194,7 +195,7 @@ class TestInvestigationSessionStore(unittest.TestCase):
                     "descriptor_sha256": "c" * 64,
                 },
             )
-            with sqlite3.connect(db) as conn:
+            with closing(sqlite3.connect(db)) as conn, conn:
                 conn.execute(
                     "UPDATE session_events SET event_json='{}' WHERE session_id='inv_bad_chain'"
                 )
@@ -210,7 +211,7 @@ class TestInvestigationSessionStore(unittest.TestCase):
             store.checkpoint({"session_id": "inv_truncate", "session_schema_version": 2, "status": "PARTIAL"},
                              target_sha256="c" * 64)
             import sqlite3
-            with sqlite3.connect(db) as conn:
+            with closing(sqlite3.connect(db)) as conn, conn:
                 conn.execute("DELETE FROM session_events WHERE session_id='inv_truncate' AND sequence=(SELECT MIN(sequence) FROM session_events WHERE session_id='inv_truncate')")
             result = store.verify_chain("inv_truncate")
             self.assertFalse(result["valid"])

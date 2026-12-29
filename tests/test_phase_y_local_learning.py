@@ -1,6 +1,7 @@
 import hashlib
 import json
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -407,7 +408,7 @@ class TestPhaseYLocalLearning(unittest.TestCase):
     def test_feature_integrity_tampering_fails_closed(self):
         for binary in ("train-a", "train-b", "train-c"):
             self._record_pattern(binary)
-        with sqlite3.connect(self.store.path) as conn:
+        with closing(sqlite3.connect(self.store.path)) as conn, conn:
             conn.execute("UPDATE pattern_features SET feature_sha256=?", ("0" * 64,))
         result = self.store.match_promoted_patterns(
             {"api": "memcpy buffer capacity copy length"},
@@ -515,12 +516,12 @@ class TestPhaseYLocalLearning(unittest.TestCase):
 
     def test_schema_v1_database_upgrades_without_losing_ledger(self):
         db = Path(self.temp.name) / "legacy-v1.sqlite3"
-        with sqlite3.connect(db) as conn:
+        with closing(sqlite3.connect(db)) as conn, conn:
             conn.execute("CREATE TABLE learning_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             conn.execute("INSERT INTO learning_meta(key,value) VALUES('schema_version','1')")
         upgraded = LocalLearningStore(db)
         self.assertEqual(upgraded.summary()["schema_version"], 3)
-        with sqlite3.connect(db) as conn:
+        with closing(sqlite3.connect(db)) as conn, conn:
             tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         self.assertIn("pattern_features", tables)
 
@@ -534,7 +535,7 @@ class TestPhaseYLocalLearning(unittest.TestCase):
                 target_integrity_verified=True,
                 source_report_sha256=sha(f"legacy-report-{binary}"),
             )
-        with sqlite3.connect(db) as conn:
+        with closing(sqlite3.connect(db)) as conn, conn:
             conn.execute("DROP TABLE pattern_lineage")
             conn.execute("DROP TABLE pattern_evaluations")
             conn.execute("UPDATE learning_meta SET value='2' WHERE key='schema_version'")
@@ -547,7 +548,7 @@ class TestPhaseYLocalLearning(unittest.TestCase):
 
     def test_store_integrity_detects_tampered_trial(self):
         self._trial("a", "index_functions")
-        with sqlite3.connect(self.store.path) as conn:
+        with closing(sqlite3.connect(self.store.path)) as conn, conn:
             conn.execute("UPDATE command_trials SET payload_sha256=?", ("0" * 64,))
         result = self.store.verify_integrity()
         self.assertFalse(result["valid"])

@@ -12,6 +12,7 @@ import json
 import os
 import re
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -94,14 +95,24 @@ class LocalLearningStore:
             self.path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
+    @contextmanager
     def _connect(self):
+        """Yield a transaction that commits or rolls back, then always closes.
+
+        ``with sqlite3.connect(...)`` only ends the transaction. The open handle
+        it leaves behind blocks deleting or replacing the database on Windows.
+        """
         conn = sqlite3.connect(str(self.path), timeout=10.0)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys=ON")
-        conn.execute("PRAGMA busy_timeout=10000")
-        if str(self.path) != ":memory:":
-            conn.execute("PRAGMA journal_mode=WAL")
-        return conn
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA foreign_keys=ON")
+            conn.execute("PRAGMA busy_timeout=10000")
+            if str(self.path) != ":memory:":
+                conn.execute("PRAGMA journal_mode=WAL")
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def _initialize(self):
         with self._connect() as conn:

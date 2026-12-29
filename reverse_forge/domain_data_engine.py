@@ -405,7 +405,7 @@ class BinaryDomainEngine:
         """
         if not data or len(data)%512:
             raise DomainFormatError("UF2 length must be a non-zero multiple of 512")
-        parsed, families = [], []
+        groups = {}
         payload_total, marker = 0, None
         for off in range(0,len(data),512):
             b=data[off:off+512]
@@ -428,17 +428,17 @@ class BinaryDomainEngine:
                     and (not flags&0x8000 or b[288:292]==b"\x04\xe3\x57\x99")):
                 marker=addr
                 continue
-            if fam is not None and fam not in families:
-                families.append(fam)
-            parsed.append((fam,no,total,addr,b[32:32+n]))
-        if len(families)>1 and any(entry[0] is None for entry in parsed):
-            raise DomainFormatError("UF2 blocks without a family ID are ambiguous in a multi-family file")
+            groups.setdefault(fam,[]).append((no,total,addr,b[32:32+n]))
+        if None in groups and len(groups)>1:
+            # Untagged blocks belong to the sole tagged family, if there is only one.
+            if len(groups)>2:
+                raise DomainFormatError("UF2 blocks without a family ID are ambiguous in a multi-family file")
+            untagged=groups.pop(None)
+            next(iter(groups.values())).extend(untagged)
         images=[]
-        for family in families or [None]:
+        for family,entries in groups.items():
             blocks, expected = {}, None
-            for fam,no,total,addr,payload in parsed:
-                if fam is not None and fam!=family:
-                    continue
+            for no,total,addr,payload in entries:
                 if expected is None:
                     expected=total
                 elif total!=expected:
