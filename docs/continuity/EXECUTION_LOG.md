@@ -347,3 +347,14 @@ Append new entries at the top. Do not rewrite prior checkpoints except to correc
 - **Tests added/updated:** acquisition evidence now asserts unknown artifact eligibility while retaining project-license provenance; merger tests cover candidate retention, shortfall status, restricted-license rejection and successful-but-unqualified preview audits.
 - **Validation:** updated PR-head CI and scope audit have not yet completed. Do not claim the 7/45 audit result until the new run finishes.
 - **Next:** finish latest PR #100 validation, then NQ-040 IDA UF2 sparse-address handling and the per-artifact component-license inventory.
+
+
+## 2026-12-30 — NQ-040: IDA UF2 address-map and architecture correction
+
+- **Branch/PR:** `fix/ida-uf2-address-map-20261230`, PR #102 stacked on PR #100.
+- **Root cause:** `IDAUniversalLoader.decode_uf2` used a permissive second parser, concatenated block payloads while discarding target-address gaps, assigned the minimum address as entrypoint, and hardcoded RP2040 architecture.
+- **Implementation:** reuse `BinaryDomainEngine.parse_uf2`; group bytes into contiguous address runs; compact the normalized buffer but preserve each run's original `vaddr` and `offset` in section metadata; unknown family IDs remain unknown; entrypoint is unavailable (0 sentinel); contiguous-only legacy `decode_uf2` fails closed on sparse images.
+- **Canonical family metadata:** centralised in `domain_data_engine.py`; covers RP2040, RP2350 secure Arm/RISC-V/non-secure Arm, RP2 data partition, ESP32-S2 and ESP32-S3. Acquisition labels use the same map.
+- **Tests:** valid full UF2 block, sparse ranges, E10 marker exclusion, RP2040/RP2350/ESP32/unknown/untagged family IDs, data partition, multi-family rejection and malformed block rejection.
+- **Validation:** PR #102 is stacked on PR #100 and has no independent main-target CI yet. Retarget after PR #100 merges; then run all required workflows and inspect logs before merge.
+- **Related gate:** PR #100's latest scope audit run `52601598010` passed with 7 ready / 38 pending. UF2 remains unqualified while artifact-level bundled-component licensing is unknown.

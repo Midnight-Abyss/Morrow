@@ -1,3 +1,35 @@
+## Latest checkpoint — 2026-12-30, PR #100 license gate and NQ-040 stacked implementation
+
+- **Main:** `b7edb6905f17b3a787f3c84ed49fd4b926acac1f`; PR #99 merged.
+- **PR #100:** UF2 lineage/provenance and RP2350 parser correction. Project LICENSEs verified, but bundled component coverage unknown; 23 candidate rows remain `license.status=unknown`.
+- **Scope audit:** run `52601598010` passed, `ok: true`, 7 ready / 38 pending. UF2 is `shortfall`, not readiness eligible.
+- **PR #102:** stacked on PR #100; implements NQ-040 sparse address sections, family-ID architecture, unknown-family handling and no inferred entrypoint. No independent main-target CI until retargeted after PR #100 merge.
+
+## P0 — Merge PR #100 only after latest-head checks pass
+- Latest head `234b65ef`; scope audit passed. Hardened CI and iOS were still running at last refresh.
+- Inspect all check runs and logs; do not use pre-correction CI as proof for the latest commit.
+
+## P1 — NQ-040 / PR #102
+- After PR #100 merges, retarget PR #102 to main.
+- Verify the full Python matrix and existing IDA format regression tests.
+- Confirm sparse UF2 sections preserve original virtual addresses and compact-buffer offsets.
+- Confirm RP2040, RP2350 secure/RISC-V/non-secure, ESP32-S2/S3, unknown/untagged and RP2 data partition metadata.
+- Confirm E10 marker excluded; multi-family/malformed files rejected; entrypoint remains unavailable.
+- Merge only after required CI is green.
+
+## P1 — UF2 component-license audit
+- Review every component included in each of the 23 pinned firmware artifacts.
+- Record component source/revision, licence identifier, source URL and licence hash.
+- Keep artifact `license.status=unknown` until complete coverage; then rerun scope audit.
+
+## P2 — NQ-041 / NQ-042
+- NQ-041: Intel HEX corpus; exclude firmware bundling a Nordic SoftDevice unless separately licensed and verified.
+- NQ-042: harden WASM unknown-opcode/immediate decoding, nested `end` handling and malformed section rejection.
+
+# Morrow — Resumable Next-Action Queue
+
+Update statuses and evidence as work proceeds. Do not mark an item complete from code presence alone.
+
 ## Latest checkpoint — 2026-12-30, UF2 lineage/parser correction with artifact-license gate
 
 - **Main:** `b7edb6905f17b3a787f3c84ed49fd4b926acac1f`; PR #99 merged.
