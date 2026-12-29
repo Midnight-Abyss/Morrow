@@ -241,6 +241,67 @@ def test_orbit_rejects_parabolic_or_unbound_eccentricity():
         E.validate_binary_orbit(1.0, 1.0)
 
 
+def _e10_marker(**overrides):
+    """picotool gen_abs_block(): declares 0 of 2 although no second block exists."""
+    fields = dict(flags=0xA000, address=0x10FFFF00, no=0, total=2, fill=0xEF, ext=b"\x04\xe3\x57\x99")
+    fields.update(overrides)
+    block = bytearray(_uf2(fields["no"], fields["total"], fields["address"],
+                           bytes([fields["fill"]]) * 256, 0xE48BFF57))
+    struct.pack_into("<I", block, 8, fields["flags"])
+    block[288:292] = fields["ext"]
+    return bytes(block)
+
+
+RP2350_FIRMWARE = (_uf2(0, 2, 0x10000000, b"AB", 0xE48BFF59)
+                   + _uf2(1, 2, 0x10000100, b"CD", 0xE48BFF59))
+
+
+def test_uf2_rp2350_e10_marker_is_reported_but_not_treated_as_firmware():
+    image = E.parse_uf2(_e10_marker() + RP2350_FIRMWARE)
+    assert (image.family_id, image.blocks, image.byte_count) == (0xE48BFF59, 2, 4)
+    assert image.e10_marker_address == 0x10FFFF00
+    assert 0x10FFFF00 not in image.data
+    assert E.parse_uf2(RP2350_FIRMWARE).e10_marker_address is None
+    older = _e10_marker(flags=0x2000, ext=b"\0\0\0\0")
+    assert E.parse_uf2(older + RP2350_FIRMWARE).e10_marker_address == 0x10FFFF00
+
+
+@pytest.mark.parametrize("overrides", [
+    {"flags": 0xA001}, {"no": 1}, {"total": 3}, {"fill": 0x00}, {"ext": b"\0\0\0\0"},
+])
+def test_uf2_near_miss_e10_marker_still_fails_completeness(overrides):
+    with pytest.raises(DomainFormatError, match="incomplete"):
+        E.parse_uf2_images(_e10_marker(**overrides) + RP2350_FIRMWARE)
+
+
+def test_uf2_e10_marker_is_only_accepted_ahead_of_firmware():
+    for raw in (RP2350_FIRMWARE + _e10_marker(), _e10_marker()):
+        with pytest.raises(DomainFormatError, match="incomplete"):
+            E.parse_uf2_images(raw)
+
+
+def test_uf2_blocks_are_numbered_per_family():
+    raw = _uf2(0, 1, 0x20000000, b"Z", 0xE48BFF56) + RP2350_FIRMWARE
+    first, second = E.parse_uf2_images(raw)
+    assert (first.family_id, first.blocks) == (0xE48BFF56, 1)
+    assert (second.family_id, second.blocks) == (0xE48BFF59, 2)
+    assert second.data[0x10000100] == ord("C")
+    with pytest.raises(DomainFormatError, match="2 family images"):
+        E.parse_uf2(raw)
+
+
+def test_uf2_family_images_are_validated_independently():
+    good = _uf2(0, 1, 0, b"A", 1)
+    with pytest.raises(DomainFormatError, match="incomplete"):
+        E.parse_uf2_images(good + _uf2(0, 2, 0, b"B", 2))
+    with pytest.raises(DomainFormatError, match="inconsistent"):
+        E.parse_uf2_images(good + _uf2(0, 2, 0, b"B", 2) + _uf2(1, 3, 1, b"C", 2))
+    with pytest.raises(DomainFormatError, match="duplicate"):
+        E.parse_uf2_images(good + good)
+    with pytest.raises(DomainFormatError, match="ambiguous"):
+        E.parse_uf2_images(good + _uf2(0, 1, 0, b"B", 2) + _uf2(0, 1, 0, b"C"))
+
+
 def test_uf2_high_flash_address_is_not_mistaken_for_large_payload():
     image = E.parse_uf2(_uf2(0, 1, 0x08000000, b"firmware"))
     assert image.data[0x08000000] == ord("f")
@@ -251,6 +312,22 @@ def test_uf2_aggregate_payload_limit_is_enforced():
     block_b = _uf2(1, 2, 0x08001000, b"B" * 300)
     with pytest.raises(DomainFormatError):
         E.parse_uf2(block_a + block_b, max_image_bytes=500)
+
+
+def test_correlation_engine_reports_rp2350_and_multi_family_uf2(tmp_path):
+    from reverse_forge.correlation_engine import CorrelationEngine
+    engine = CorrelationEngine.__new__(CorrelationEngine)
+    target = tmp_path / "pico2.uf2"
+    target.write_bytes(_e10_marker() + RP2350_FIRMWARE)
+    info = engine.analyze_artifact(str(target), run_ghidra=False)["structural_analysis"]
+    assert info["family_id"] == hex(0xE48BFF59) and info["block_count"] == 2
+    assert info["address_range"] == [0x10000000, 0x10000102]
+    assert info["images"][0]["rp2350_e10_marker_address"] == 0x10FFFF00
+
+    target.write_bytes(_uf2(0, 1, 0x20000000, b"Z", 0xE48BFF56) + RP2350_FIRMWARE)
+    info = engine.analyze_artifact(str(target), run_ghidra=False)["structural_analysis"]
+    assert info["family_id"] is None and info["address_range"] is None
+    assert [i["family_id"] for i in info["images"]] == [hex(0xE48BFF56), hex(0xE48BFF59)]
 
 
 @pytest.mark.parametrize("fmt", ["intel_hex", "srec", "uf2", "dtb"])

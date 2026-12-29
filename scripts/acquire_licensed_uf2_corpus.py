@@ -32,6 +32,7 @@ MAX_LICENSE_BYTES = 128 * 1024
 UF2_MAGIC0 = 0x0A324655
 UF2_MAGIC1 = 0x9E5D5157
 UF2_MAGIC_END = 0x0AB16F30
+RP2XXX_ABSOLUTE = 0xE48BFF57
 
 MICROPYTHON = "https://github.com/micropython/micropython"
 MIT_MARKERS = ("MIT License", "Permission is hereby granted")
@@ -97,9 +98,12 @@ SOURCES = (
     _source(
         "pimoroni/pimoroni-pico", "v1.29.0-2", "39b017a30717ed68e5ff15163bac89489acd09df",
         "MIT", MIT_MARKERS,
-        (("pico-v1.29.0-2-pimoroni-micropython.uf2",
-          "https://github.com/pimoroni/pimoroni-pico/releases/download/v1.29.0-2/"
-          "pico-v1.29.0-2-pimoroni-micropython.uf2"),),
+        tuple(
+            (f"{board}-v1.29.0-2-pimoroni-micropython.uf2",
+             "https://github.com/pimoroni/pimoroni-pico/releases/download/v1.29.0-2/"
+             f"{board}-v1.29.0-2-pimoroni-micropython.uf2")
+            for board in ("pico", "pico2", "tiny2350")
+        ),
         organisation="Pimoroni", lineage_root=MICROPYTHON,
     ),
     _source(
@@ -124,13 +128,15 @@ SOURCES = (
     _source(
         "raspberrypi/debugprobe", "debugprobe-v2.3.1", "39e3c8d15ba36cd607a276d7dfe23bde03e88be0",
         "MIT", MIT_MARKERS,
-        tuple((name, DEBUGPROBE_RELEASE + name) for name in ("debugprobe.uf2", "debugprobe_on_pico.uf2")),
+        tuple((name, DEBUGPROBE_RELEASE + name) for name in (
+            "debugprobe.uf2", "debugprobe_on_pico.uf2", "debugprobe_on_pico2.uf2")),
         organisation="Raspberry Pi",
     ),
     _source(
         "kaluma-project/kaluma", "1.2.1", "adf24de8da993b85179dd01ba9c5e027ad3c3c84",
         "Apache-2.0", ("Apache License", "Version 2.0"),
-        (("kaluma-rp2-pico-1.2.1.uf2", KALUMA_RELEASE + "1.2.1/kaluma-rp2-pico-1.2.1.uf2"),),
+        tuple((name, KALUMA_RELEASE + "1.2.1/" + name) for name in (
+            "kaluma-rp2-pico-1.2.1.uf2", "kaluma-rp2-pico2-1.2.1.uf2")),
         organisation="Kaluma",
     ),
     _source(
@@ -178,14 +184,29 @@ def fetch(url: str, max_bytes: int) -> bytes:
     raise RuntimeError(f"fetch failed after three attempts: {url}: {last_error}")
 
 
+def is_e10_marker(chunk: bytes) -> bool:
+    """RP2350-E10 workaround block, as defined by picotool gen_abs_block()."""
+    head = struct.pack("<2I", UF2_MAGIC0, UF2_MAGIC1)
+    tail = struct.pack("<4I", 256, 0, 2, RP2XXX_ABSOLUTE) + b"\xef" * 256
+    flags = chunk[8:12]
+    tagged = flags == struct.pack("<I", 0xA000) and chunk[288:292] == struct.pack("<I", 0x9957E304)
+    return chunk[:8] == head and chunk[16:288] == tail and (
+        tagged or flags == struct.pack("<I", 0x2000))
+
+
 def independent_uf2_profile(data: bytes) -> dict:
     """Minimal independent UF2 parser used as a structural oracle.
 
     It does not import Morrow code and only reads invariant fields: block magic,
-    block numbering, declared block count, payload windows and family IDs.
+    block numbering, declared block count, payload windows and family IDs. A corpus
+    image must hold one family, optionally preceded by the RP2350-E10 marker.
     """
     if not data or len(data) % 512:
         raise ValueError("UF2 length must be a non-zero multiple of 512")
+    marker = None
+    if len(data) > 512 and is_e10_marker(data[:512]):
+        marker = struct.unpack_from("<I", data, 12)[0]
+        data = data[512:]
     blocks: dict[int, tuple[int, bytes]] = {}
     expected = None
     families: set[int] = set()
@@ -208,6 +229,8 @@ def independent_uf2_profile(data: bytes) -> dict:
         blocks[no] = (addr, chunk[32:32 + n])
     if expected is None or len(blocks) != expected:
         raise ValueError("UF2 block set is incomplete")
+    if len(families) > 1:
+        raise ValueError("corpus UF2 image spans several families")
     memory: dict[int, int] = {}
     for no in sorted(blocks):
         addr, payload = blocks[no]
@@ -216,7 +239,18 @@ def independent_uf2_profile(data: bytes) -> dict:
             if address in memory and memory[address] != value:
                 raise ValueError(f"conflicting UF2 overlap at 0x{address:x}")
             memory[address] = value
-    return {"blocks": expected, "payload_bytes": len(memory), "family_ids": sorted(families)}
+    content = hashlib.sha256()
+    for address in sorted(memory):
+        content.update(struct.pack("<IB", address, memory[address]))
+    return {
+        "blocks": expected, "payload_bytes": len(memory), "family_ids": sorted(families),
+        "e10_marker_address": marker, "memory_sha256": content.hexdigest(),
+    }
+
+
+def memory_sha256(memory: dict[int, int]) -> str:
+    """Digest of every (address, byte) pair, so agreement covers content not just counts."""
+    return sha256(b"".join(struct.pack("<IB", a, memory[a]) for a in sorted(memory)))
 
 
 def make_evidence(
@@ -317,8 +351,12 @@ def acquire(output_dir: pathlib.Path, analysis_revision: str) -> dict:
             image = BinaryDomainEngine.parse_uf2(data)
             if image.blocks != profile["blocks"] or image.byte_count != profile["payload_bytes"]:
                 raise RuntimeError(f"Morrow/independent UF2 disagreement: {name}")
-            if image.family_id is not None and [image.family_id] != profile["family_ids"]:
+            if [image.family_id] != profile["family_ids"]:
                 raise RuntimeError(f"UF2 family ID disagreement: {name}")
+            if image.e10_marker_address != profile["e10_marker_address"]:
+                raise RuntimeError(f"UF2 RP2350-E10 marker disagreement: {name}")
+            if memory_sha256(image.data) != profile["memory_sha256"]:
+                raise RuntimeError(f"UF2 reconstructed memory disagreement: {name}")
 
             (artifact_dir / name).write_bytes(data)
             families.add(source["family"])
@@ -338,7 +376,8 @@ def acquire(output_dir: pathlib.Path, analysis_revision: str) -> dict:
                 engine_version,
                 oracle_version,
                 f"blocks={profile['blocks']}; payload_bytes={profile['payload_bytes']}; "
-                f"family_ids={profile['family_ids']}",
+                f"family_ids={profile['family_ids']}; e10_marker={profile['e10_marker_address']}; "
+                f"memory_sha256={profile['memory_sha256']}",
                 {
                     "name": name,
                     "size_bytes": len(data),
@@ -366,6 +405,7 @@ def acquire(output_dir: pathlib.Path, analysis_revision: str) -> dict:
                 "blocks": profile["blocks"],
                 "payload_bytes": profile["payload_bytes"],
                 "family_ids": profile["family_ids"],
+                "e10_marker_address": profile["e10_marker_address"],
                 "oracle": "agree",
                 "execution_performed": False,
             })
