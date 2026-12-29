@@ -2,9 +2,9 @@
 
 **Snapshot:** 2026-12-30  
 **Repository:** https://github.com/Midnight-Abyss/Morrow  
-**Verified main SHA:** `b7edb69` (PR #99 merged)  
-**Latest merged engineering PR:** #99 — licensed eBPF and UF2 corpora, Assemblage ELF pin fix  
-**Active branch:** `fix/uf2-corpus-provenance-20261230` — UF2 evidence correction and RP2350 UF2 parsing  
+**Verified main SHA:** `b7edb6905f17b3a787f3c84ed49fd4b926acac1f`  
+**Latest merged engineering PR:** #99  
+**Active PR:** [#100](https://github.com/Midnight-Abyss/Morrow/pull/100) — UF2 lineage, provenance and RP2350 parsing correction  
 **Readiness:** early integrated prototype; not production-ready; no formal TRL assigned.
 
 > This is a dated handoff, not a live status API. Refresh main, open PRs, Actions, reviews and artifacts before every session.
@@ -17,27 +17,48 @@
 5. Continue the highest-priority unblocked task. Never claim a workflow result without its actual completed run and logs.
 6. At each substantial checkpoint update state, queue, both handoffs and append the execution log.
 
-## Verified engineering state
-- Main SHA: `b7edb69` (PR #99 merged 2026-12-18; all post-merge workflows passed).
-- Active branch: `fix/uf2-corpus-provenance-20261230`. Corrects the UF2 evidence merged in PR #99 and fixes RP2350 UF2 parsing.
-- Typed ledger on this branch: 45 domains, 260 rows (183 upstream_binary, 49 generated_fixture, 15 reproducible_build, 10 compiled_upstream_source, 3 environment_sample).
-- Qualification: **8/45 ready**: `pe`, `elf`, `macho`, `jvm_class`, `jvm_jar`, `dotnet`, `ebpf`, `uf2`; 37 pending.
-- `uf2` correction: PR #99 counted CircuitPython (a GitHub fork of MicroPython) and Pimoroni's MicroPython builds as independent families, so its real diversity was 2, below the minimum of 3. It also pinned three MicroPython images to the wrong release and labelled ESP32 images as RP2040. Rebuilt as 23 images from 5 independent codebases, analysed at `b9f7911a`.
-- No formal TRL; fine-tuning remains disabled.
+## PR #100 — implementation and current qualification state
+
+PR #100 corrects the UF2 corpus and parser work merged earlier under PR #99:
+
+- Corrects lineage: CircuitPython and Pimoroni derivatives share MicroPython's root source family.
+- Pins each image to its own release commit and reads the project LICENSE at that exact commit.
+- Derives architecture from the UF2 family ID; excludes known Pico W images with separately licensed radio firmware.
+- Adds 23 candidate images from five root source families and improves the independent comparison to hash every reconstructed address/byte pair.
+- Handles the RP2350-E10 absolute marker only under the constrained picotool-compatible condition, excludes it from firmware memory, and reports its address.
+- Groups concatenated/multi-family UF2 blocks by family and rejects ambiguous untagged blocks.
+
+### Licensing eligibility correction
+
+Codex review found that `license.status = verified` was being used by the readiness audit even though only the upstream project's LICENSE had been checked. Bundled third-party component coverage had not been audited. That is not sufficient to label the complete firmware artifact license-eligible.
+
+The PR now retains the 23 images as provenance-tracked candidates, records the project-license hash and pinned revision, but sets overall artifact `license.status = unknown` until component coverage is reviewed. The audit excludes these rows from real-world readiness. UF2 therefore remains a shortfall, and readiness is **7/45**, not 8/45. This correction is deliberate and must not be undone merely to restore the previous count.
+
+### Validation
+
+Before the licensing correction, PR #100 passed:
+- Hardened CI: Python 3.10/3.11/3.12 each 2,094 passed, 19 skipped, 129 subtests; Rust/C, clean packaging, Linux/Windows/macOS native builds, PE/ELF/Mach-O qualification and Windows containment.
+- Ground-truth corpus, scope-evidence integrity, reanalysis workflows and iOS device/Simulator ARM64.
+- Release Evidence & Provenance was skipped for the pull-request event.
+
+Those results are tied to the pre-correction head `87ebb2ec`. The latest licensing correction commits are newer. **Do not merge until CI and the scope audit pass on the latest PR head**, showing 7/45 ready and UF2 excluded.
 
 ## Next actions
-1. Review and merge the UF2 correction branch (user's call); refresh its CI state first.
-2. **NQ-040:** fix `IDAUniversalLoader.decode_uf2`. It joins payload chunks without preserving address gaps, so on RP2350 images the marker block is appended to flash, and it labels every UF2 as RP2040.
-3. **NQ-041:** `intel_hex` corpus. Exclude images bundling a Nordic SoftDevice (separate licence): this rules out the Adafruit nRF52 `*_s140_*`/`*_s132_*` hex files and probably micro:bit V2 MicroPython.
-4. **NQ-042:** harden `analyze_wasm` before qualifying `wasm`. It decodes unknown opcodes without immediates, stops at the first nested `end`, and does not reject malformed sections.
-5. DTB (`dtc`) and SREC (`objcopy`) need the sandbox; AWS credentials have expired, so the user must run `aws login`.
-6. Owner-gated or blocked: Gaia DR3 (CC BY-NC), ATNF PSRCAT (no licence), Kalshi API terms, `xex` (no lawful public source), `pic_shellcode` (no analyzer engine).
+
+1. Validate the latest PR #100 head on all required workflows; inspect failures and exact logs. Merge only after the current head is green.
+2. NQ-040: repair `IDAUniversalLoader.decode_uf2` to preserve sparse address ranges, derive architecture from family ID, reject unsupported/multi-family layouts in its single-image interface, and not infer an entrypoint from the minimum address.
+3. Audit bundled components for each UF2 image; record component names, exact versions/revisions, licences, source URLs and hashes. Promote an artifact to verified only when coverage is complete.
+4. NQ-041: Intel HEX corpus with SoftDevice-aware licence exclusions.
+5. NQ-042: harden WASM section/opcode decoding before qualification.
+6. Continue DTB/SREC and other licensed domains only with independent parser oracles and approved non-billable resources.
 
 ## Evidence and safety rules
+
 - Keep upstream binaries, compiled-upstream artifacts, generated fixtures, malformed fixtures, live datasets and environment samples distinct.
-- Unknown-license samples do not count as eligible real-world qualification or training.
+- Project LICENSE verification is not equivalent to complete artifact license coverage.
+- Unknown-license samples do not count as real-world qualification or training eligibility.
 - Parser agreement is not vulnerability ground truth.
-- Never execute acquired targets or load them as modules; static parsing and bounded analysis only.
+- Never execute acquired targets, flash firmware, or load/attach/test-run BPF.
 - Never weaken tests to obtain green CI.
-- Never merge, deploy, force-push, delete data or start billable infrastructure without explicit authorization.
-- Do not infer TRL 8 or production readiness from feature counts, corpus size or CI alone.
+- No formal TRL or fine-tuning claim without the stated evidence.
+- No merge, deploy, force-push, destructive data operation or billable cloud resource without explicit authorization.

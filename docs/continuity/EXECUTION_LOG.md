@@ -335,3 +335,15 @@ Append new entries at the top. Do not rewrite prior checkpoints except to correc
 - **Changes in this checkpoint:** created root `CONTINUE_HERE.md`, `docs/continuity/CONTINUE_HERE.md`, `STATE.json`, `NEXT_ACTIONS.md`, `DECISIONS.md` and this log. These are being committed to the active research branch.
 - **Verification:** GitHub file reads and branch-vs-main comparison completed. No local test suite, workflow, live-data acquisition, corpus rehash or benchmark was run as part of this handoff update.
 - **Next:** refresh PR #50 and Actions; run current 202-row schema/audit; inspect live-domain and XEX2 workflow results; update this log with exact run IDs and outputs.
+
+
+## 2026-12-30 — Codex review: separate project license from artifact eligibility
+
+- **Finding:** PR #100's first implementation verified each upstream project's LICENSE at the pinned commit, then set each complete firmware artifact's `license.status` to `verified`. The readiness auditor treats that field as artifact-level eligibility, but bundled third-party components were explicitly not individually audited. The Codex PR review correctly flagged this mismatch.
+- **Correction:** `scripts/acquire_licensed_uf2_corpus.py` now records the project-license proof but sets overall artifact `license.status` to `unknown` until bundled component coverage is reviewed.
+- **Merge behavior:** the UF2 preview merger retains unknown-license rows as candidates, marks the scope capability `shortfall`, and allows a successful audit to report the domain as not ready instead of failing the entire preview or claiming qualification.
+- **Data:** all 23 rows in `uf2_upstream_corpus.json` and the UF2 domain of `scope_evidence_v2.json` are marked unknown. `scope_45x10.json` records the 23 candidates but marks UF2 `shortfall`.
+- **Qualification:** expected readiness is 7/45, with 38 pending. The previous 8/45 audit (run `52599881839`) predates this correction and is superseded.
+- **Tests added/updated:** acquisition evidence now asserts unknown artifact eligibility while retaining project-license provenance; merger tests cover candidate retention, shortfall status, restricted-license rejection and successful-but-unqualified preview audits.
+- **Validation:** updated PR-head CI and scope audit have not yet completed. Do not claim the 7/45 audit result until the new run finishes.
+- **Next:** finish latest PR #100 validation, then NQ-040 IDA UF2 sparse-address handling and the per-artifact component-license inventory.

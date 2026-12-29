@@ -2,30 +2,31 @@
 
 Continue engineering in `Midnight-Abyss/Morrow`. The user expects implementation, verification and durable continuation records—not status-only planning.
 
-## Live checkpoint — 2026-12-16
-- Main: `5232a162f86456e881eaee1afa8097498ddddb64`.
-- PR #93 merged as `e4d362b243ce72d2402638c47ec4a0e51d7a58b7`.
-- Main hardened CI `49856111341` passed: Python 3.10/3.11/3.12 each 2,048 passed, 19 skipped, 129 subtests; Rust/C, packaging, native builds, PE/ELF/Mach-O, Windows containment and Release Evidence & Provenance passed.
-- Ground-truth `49857324488` passed PE/ELF/Mach-O; iOS `49857324403` passed device and Simulator ARM64.
-- PR #95 is open at `91e7cd4fba5879f5e360d3ef6d67d5bd1590fd19`; it fixes CO-RE ambiguity/truncation semantics. CI `49860447364`, ground-truth `49860447187`, iOS `49860447157` are in progress. No merge authorization.
+## Live checkpoint — 2026-12-30
+- Main: `b7edb6905f17b3a787f3c84ed49fd4b926acac1f`; PR #99 merged.
+- PR #100 corrects UF2 lineage, release pins, architecture labels, RP2350-E10 parsing and reconstructed-memory oracle coverage.
+- Codex review found that project LICENSE verification was incorrectly treated as complete artifact-license eligibility. The 23 UF2 rows are now retained as candidates with overall `license.status=unknown` until bundled component coverage is audited.
+- UF2 is therefore not readiness-eligible; current expected readiness is 7/45, 38 pending. Confirm with the latest scope audit before reporting.
+- Updated PR-head CI is pending after the license-scope correction. Prior successful CI was for the earlier PR head and does not qualify the latest commits.
 
-## Current implementation
-- Bounded BTF graph/location metadata and canonical aliases.
-- Static BTF map definition and map-in-map extraction.
-- Conservative structural-subset target-BTF CO-RE resolver, not libbpf/kernel equivalence.
-- Pointer TYPE_SIZE requires explicit pointer size; bitfield left-shift requires explicit target byte order.
-- PR #95 ensures ambiguous or truncated type indexes remain unresolved rather than being reported as false.
+## Current implementation and limitations
+- Bounded BTF graph/location metadata, canonical aliases, static BTF map extraction and conservative target-BTF CO-RE resolver.
+- UF2 parser supports family-separated blocks and the RP2350-E10 marker; its differential oracle hashes reconstructed address/byte pairs.
+- The UF2 corpus contains 23 provenance-pinned candidates from five root source families. Project licenses are verified at pinned commits; bundled component coverage remains unaudited, so overall artifact license status stays unknown.
+- No formal TRL; fine-tuning remains disabled.
 
 ## Continue
-1. Read root `AGENTS.md`, root `CONTINUE_HERE.md`, and all files in `docs/continuity/`.
-2. Refresh branch/PR/workflow/review/artifact state; do not trust dated snapshots blindly.
-3. Finish PR #95 validation and inspect logs; no merge without explicit user authorization.
-4. Continue independent CO-RE differential oracle work, bounded abstract-state analysis, ELF call graph and licensed upstream eBPF evidence.
-5. Update `STATE.json`, `NEXT_ACTIONS.md`, both handoffs and append `EXECUTION_LOG.md` after each substantial checkpoint.
+1. Refresh repository refs, PRs, CI, reviews and artifacts; read root `AGENTS.md`, `CONTINUE_HERE.md` and every file in `docs/continuity/`.
+2. Validate latest PR #100 head; inspect all logs and confirm the audit reports 7/45 with UF2 not ready.
+3. Merge PR #100 only after latest-head checks pass.
+4. Continue NQ-040: repair `IDAUniversalLoader.decode_uf2` to preserve sparse address ranges, derive architecture from family IDs, reject unsupported/multi-family layouts in the single-image API, and avoid inventing entrypoints.
+5. Audit bundled component licenses for the 23 UF2 images; promote only fully covered artifacts.
+6. Continue NQ-041 Intel HEX and NQ-042 WASM only after their provenance and parser-oracle gates.
 
 ## Non-negotiable constraints
-- Never execute acquired binaries, load BPF programs, attach, test-run or invoke target-controlled code.
+- Never execute acquired binaries, flash firmware, load BPF programs, attach, test-run or invoke target-controlled code.
 - Preserve provenance, hashes, per-file licenses and evidence-class separation.
-- Unknown-license and generated-fixture samples do not qualify as real-world corpus.
-- Parser agreement is not vulnerability ground truth; no formal TRL is assigned; fine-tuning remains disabled.
+- Project-license verification is not artifact-license coverage. Unknown-license candidates do not count as real-world qualification or training.
+- Parser agreement is not vulnerability ground truth.
+- No formal TRL or fine-tuning claim without acceptance evidence.
 - No merge, deploy, force-push, destructive action or billable cloud resource without explicit authorization.

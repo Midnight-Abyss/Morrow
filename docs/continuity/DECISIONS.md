@@ -156,3 +156,11 @@ This is the project decision record. Add new decisions with date, status, ration
 - **Decision:** `TYPE_EXISTS` and `TYPE_MATCHES` may resolve to false only when the target type is definitively absent from a complete type-node index. Ambiguous name matches, anonymous-match ambiguity, search-budget exhaustion and incomplete node indexes must remain unresolved with explicit reasons.
 - **Rationale:** converting ambiguity or incomplete evidence into a negative result creates a false certainty and can mislead downstream analysis. Detail-list truncation and type-node-index truncation are distinct conditions and must not be conflated.
 - **Consequence:** CO-RE consumers must preserve unresolved states and cannot treat them as negative existence/match results. PR #95 adds regression tests for duplicate exact-name targets, incomplete target indexes and definitive absence. Do not claim libbpf/kernel equivalence; validate against pinned independent oracles in NQ-037.
+
+
+## D-024 — Project-license verification is not artifact-license coverage
+- **Date:** 2026-12-30
+- **Status:** active
+- **Decision:** a verified upstream project LICENSE does not make a firmware binary artifact license-eligible when bundled third-party component coverage is unknown. Keep project-license provenance, but set overall artifact license status to `unknown` until included components are audited or excluded.
+- **Rationale:** UF2 PR #100 verified project LICENSE files at pinned commits while explicitly not auditing bundled components. The scope auditor uses the overall license status as a readiness gate; marking these artifacts `verified` would overstate the evidence.
+- **Consequence:** the 23 UF2 images remain provenance-tracked candidates, but do not count toward real-world qualification or training eligibility. UF2 remains a shortfall (7/45 overall) until component-license inventories are complete. Do not restore `verified` to recover a readiness count.

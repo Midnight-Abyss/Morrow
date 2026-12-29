@@ -4,12 +4,12 @@
   "canonical_url": "https://github.com/Midnight-Abyss/Morrow",
   "active_branch": "fix/uf2-corpus-provenance-20261230",
   "pull_request": {
-    "number": 99,
-    "url": "https://github.com/Midnight-Abyss/Morrow/pull/99",
-    "state": "merged",
-    "merged": true,
-    "head_sha": "4687e8c8b7000794792b52f168ae4d49a3ea3ea2",
-    "note": "Merged 2026-12-18 as b7edb69. Its UF2 evidence is corrected by fix/uf2-corpus-provenance-20261230."
+    "number": 100,
+    "url": "https://github.com/Midnight-Abyss/Morrow/pull/100",
+    "state": "open",
+    "merged": false,
+    "head_sha": "bdf65ba2917dcab3a98bfa612fd9c102f1ffd1d7",
+    "note": "Corrects UF2 lineage, release pins, architecture labels and RP2350 parsing. The 23 images are retained as candidates; project LICENSE files are verified but bundled-component coverage is unaudited, so overall license status is unknown and UF2 is not readiness-eligible."
   },
   "comparison_at_snapshot": {
     "base": "main",
@@ -54,11 +54,11 @@
   "qualification": {
     "checked_in_manifest": {
       "rows": 260,
-      "qualified": 8,
+      "qualified": 7,
       "total_domains": 45,
-      "pending": 37,
+      "pending": 38,
       "last_audit_run_id": null,
-      "result": "local audit passed (ok: true, errors: []); CI pending on fix/uf2-corpus-provenance-20261230",
+      "result": "UF2 project LICENSE files are verified but bundled-component coverage is unaudited; 23 UF2 rows are license unknown and excluded from readiness. Updated PR-head audit pending.",
       "ready_domains": [
         "pe",
         "elf",
@@ -66,8 +66,7 @@
         "jvm_class",
         "jvm_jar",
         "dotnet",
-        "ebpf",
-        "uf2"
+        "ebpf"
       ],
       "policy_minimum_source_families": 3
     },
@@ -157,22 +156,15 @@
     "scope_evidence_audit": {
       "path": ".github/workflows/scope-evidence-audit.yml",
       "last_run": {
-        "run_id": 49748909734,
-        "result": "success",
-        "rows": 222,
-        "qualified": 5,
+        "run_id": 52599881839,
+        "result": "success_before_license_scope_correction",
+        "rows": 260,
+        "qualified": 8,
         "total_domains": 45,
-        "pending": 40,
-        "ready_domains": [
-          "pe",
-          "macho",
-          "dotnet",
-          "jvm_class",
-          "jvm_jar"
-        ],
-        "minimum_distinct_source_families": 3
+        "pending": 37,
+        "note": "Superseded: run treated project LICENSE verification as artifact-level verification. Latest PR head marks UF2 rows unknown; rerun required."
       },
-      "status": "Local audit on PR #99 manifest: ok true, 237 rows, 7/45 ready (pe, elf, macho, jvm_class, jvm_jar, dotnet, ebpf), 38 pending, errors []; jsonschema 0 errors; CI pending."
+      "status": "Previous 8/45 result predates licensing-scope correction and is superseded; updated PR #100 audit pending."
     },
     "full_ci": {
       "path": ".github/workflows/ci.yml",
@@ -834,5 +826,12 @@
       "status": "ebpf domain ready after PR #99 import"
     },
     "status": "Licensed corpus imported (PR #99, merged)."
+  },
+  "active_work": {
+    "pr": 100,
+    "branch": "fix/uf2-corpus-provenance-20261230",
+    "head_sha": "bdf65ba2917dcab3a98bfa612fd9c102f1ffd1d7",
+    "status": "artifact-level licensing correction committed; updated CI pending",
+    "scope": "23 UF2 candidate images; project LICENSE verified, bundled component coverage unaudited, overall license status unknown; UF2 not readiness-eligible"
   }
 }
