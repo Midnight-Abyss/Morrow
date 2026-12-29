@@ -135,7 +135,7 @@ def test_merge_retains_project_licensed_candidates_without_qualifying_them():
     assert len(ledger["domains"][0]["evidence"]) == 14
     assert scope["capabilities"][0]["upstream_binary_samples"] == 14
     assert scope["capabilities"][0]["status"] == "shortfall"
-    assert "component coverage is unaudited" in scope["capabilities"][0]["evidence_note"]
+    assert "unaudited" in scope["capabilities"][0]["evidence_note"]
 
 
 def test_merge_rejects_restricted_license_status():

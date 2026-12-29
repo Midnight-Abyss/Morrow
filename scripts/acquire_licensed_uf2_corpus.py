@@ -147,6 +147,8 @@ SOURCES = (
 def architecture_for(family_ids: list[int]) -> str:
     if len(family_ids) != 1 or family_ids[0] not in UF2_ARCHITECTURES:
         raise ValueError(f"unrecognised UF2 family IDs: {[hex(v) for v in family_ids]}")
+    if family_ids[0] == 0xE48BFF58:
+        raise ValueError("RP2XXX data-partition UF2 is not executable firmware corpus evidence")
     return UF2_ARCHITECTURES[family_ids[0]]
 
 

@@ -37,7 +37,8 @@ class UF2Image:
         return len(self.data)
 
 
-# Canonical architecture labels for UF2 family IDs. Unknown IDs must remain unknown.
+# Canonical architecture metadata from microsoft/uf2 utils/uf2families.json
+# pinned at 70fdee51cf15a487526e88ada2d52346596f80af. Unknown IDs remain unknown.
 UF2_FAMILY_ARCHITECTURES = {
     0xE48BFF56: ("ARM Cortex-M0+ (RP2040)", 32, "little"),
     0xE48BFF58: ("RP2XXX data partition (non-executable)", 0, "unknown"),

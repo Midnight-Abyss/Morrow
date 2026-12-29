@@ -2,44 +2,52 @@
 
 **Snapshot:** 2026-12-30  
 **Repository:** https://github.com/Midnight-Abyss/Morrow  
-**Main:** `b7edb6905f17b3a787f3c84ed49fd4b926acac1f`  
-**PR #100:** UF2 lineage/provenance and RP2350 parsing correction  
-**PR #102:** [NQ-040 IDA UF2 address-map fix](https://github.com/Midnight-Abyss/Morrow/pull/102), stacked on PR #100  
+**Main:** `e26345e545ca1c4211e78e36a371c3ebe2249864`  
+**Merged:** PR #100 (UF2 provenance), #102 (IDA UF2 mapping), #103 (UF2 semantics hardening)  
 **Readiness:** 7/45; UF2 remains a licensing shortfall.
 
 > Refresh refs, checks, reviews and manifests before every session. This is a checkpoint, not a live status API.
 
-## PR #100 — UF2 candidate correction and licensing gate
+## Merged work
 
-- Corrects source-family lineage, release pins, architecture labels, RP2350-E10 marker handling and per-address-byte oracle comparison.
-- The 23 images are provenance-tracked candidates. Project LICENSE files are verified at pinned commits, but bundled third-party component coverage is unaudited; overall `license.status=unknown`.
-- The scope auditor excludes those rows. Latest scope audit run `52601598010` passed with 7 ready / 38 pending; UF2 remains `shortfall`.
-- Latest-head full CI and iOS validation were in progress at last refresh; merge only after all required checks complete successfully.
+### PR #100 — UF2 provenance and parser correction
+- Corrects source-family lineage, per-release pins, architecture labels, RP2350-E10 marker handling and full address/byte digest comparison.
+- 23 images remain provenance-tracked candidates. Project LICENSE files verified at pinned commits; bundled third-party component coverage unaudited. Overall artifact `license.status=unknown`.
 
-## PR #102 — NQ-040 implementation
+### PR #102 — NQ-040 IDA UF2 address mapping
+- Reuses bounded `BinaryDomainEngine.parse_uf2`.
+- Preserves sparse address ranges as separate sections with explicit `vaddr` and compact-buffer `offset`.
+- Handles RP2040, RP2350 secure Arm/RISC-V/non-secure Arm, RP2 data partition, ESP32-S2/S3; unknown IDs remain unknown.
+- UF2 does not encode an entrypoint; `entry_va=0` sentinel.
 
-- Reuses `BinaryDomainEngine.parse_uf2` for format validation and multi-family rejection.
-- Reconstructs compact normalized bytes but represents each contiguous memory range as a separate section, preserving `vaddr` and `offset` so gaps are not collapsed.
-- Uses canonical family-ID metadata for RP2040, RP2350 secure Arm/RISC-V/non-secure Arm, RP2 data partition, ESP32-S2 and ESP32-S3.
-- Unknown or absent family IDs stay unknown; RP2 data partition is explicitly non-executable (bitness 0).
-- UF2 contains no entrypoint field. `entry_va=0` is an unavailable sentinel; the loader does not invent an entrypoint from `base_va`.
-- `decode_uf2` retains its tuple API for contiguous images and rejects sparse images; `inspect_and_load` carries sparse section metadata.
-- Regression tests cover valid blocks, sparse ranges, E10 marker, architecture variants, unknown/untagged families, multi-family and malformed files.
-- PR #102 is stacked on PR #100. It has no independent main-target CI yet. After PR #100 merges, retarget PR #102 to `main` and validate its exact head.
+### PR #103 — post-merge semantics hardening
+- Pins `microsoft/uf2/utils/uf2families.json` to commit `70fdee51cf15a487526e88ada2d52346596f80af`.
+- Unknown-family and RP2 data-partition sections are `R--`, not `R-X`.
+- RP2 data-partition family ID `0xE48BFF58` is excluded from executable firmware corpus acquisition.
+- Corrects the UF2 licensing test assertion wording.
+
+## Validation — main commit `e26345e5`
+
+- Hardened CI run `52604340181`: success.
+- Python 3.10/3.11/3.12 each **2,106 passed, 19 skipped, 129 subtests**.
+- Rust/C native verification, Linux/Windows/macOS builds, real PE/ELF/Mach-O qualification, Windows containment and release evidence: passed.
+- iOS device and Simulator ARM64 run `52604340316`: success.
+- Ground-truth corpus run `52604339976`: success.
+- Scope evidence audit run `52602769698`: `ok: true`, no errors, 7 ready / 38 pending.
+- All Morrow branches have been cleaned up; only `main` remains.
 
 ## Next actions
 
-1. Complete PR #100 hardened CI and iOS checks; merge only after green.
-2. Retarget PR #102 to main; run tests, Clippy/format, packaging/native build and all required checks; inspect logs; merge only after green.
-3. Audit bundled component licences for every UF2 artifact; record component, exact version/revision, SPDX identifier, source URL and licence-text hash. Promote only complete artifacts.
-4. NQ-041: Intel HEX with Nordic SoftDevice-aware exclusions.
-5. NQ-042: WASM section/opcode validation and nested `end` semantics.
-6. DTB/SREC only with approved non-billable resources and independent tools.
+1. Audit bundled components for each UF2 artifact; record component, exact revision, SPDX licence, source URL and licence-text hash. Promote only fully covered artifacts and rerun scope audit.
+2. NQ-041: Intel HEX corpus with Nordic SoftDevice-aware exclusions.
+3. NQ-042: WASM unknown-opcode/immediate decoding, nested `end` and section validation.
+4. DTB/SREC only with independent oracles and approved non-billable resources.
 
-## Safety and evidence
+## Evidence and safety
 
-- Static parsing only; no firmware flashing/loading/execution.
-- Unknown-license candidates are excluded from readiness/training.
-- Keep source binaries, compiled artifacts, fixtures and environment samples separate.
+- Unknown-license candidates are excluded from readiness and training.
+- Keep upstream binaries, compiled artifacts, fixtures and environment samples separate.
 - Parser agreement is not vulnerability ground truth.
-- No formal TRL, fine-tuning, deployment or billable cloud spend without explicit acceptance/authorization.
+- Never execute acquired targets or flash firmware.
+- No formal TRL/fine-tuning claim without acceptance evidence.
+- No deployment, destructive operation or billable cloud resource without explicit authorization.
