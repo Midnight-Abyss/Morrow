@@ -10,20 +10,32 @@
 5. [Append-only execution log](docs/continuity/EXECUTION_LOG.md)
 6. [Fresh ChatGPT session prompt](docs/continuity/SESSION_START_PROMPT.md)
 
-## Latest verified checkpoint — 2026-12-18
-- Main SHA: `d794dcc` (PR #98 merged: sourcing plan + licensed UF2 corpus; PRs #96 and #97 also merged).
-- Active PR **#99** (`feat/ebpf-licensed-corpus-20261218`, head `abe8bcea`): eBPF license-section fix, licensed eBPF corpus, Assemblage ELF pin fix + reanalysis, qualification of `ebpf` and `elf`. CI in progress; merge is the user's call.
-- Typed ledger: 45 domains, 237 rows (160 upstream_binary, 49 generated_fixture, 15 reproducible_build, 10 compiled_upstream_source, 3 environment_sample).
-- Qualification: **7/45 ready** — `pe`, `elf`, `macho`, `jvm_class`, `jvm_jar`, `dotnet`, `ebpf`; 38 pending.
-- `ebpf`: 15 `reproducible_build` EM_BPF objects across 3 licensed source families (MIT/BSD-3-Clause/Apache-2.0), analyzed at `ea38831b`, `readelf`/`llvm-objdump`/`bpftool` agree on all 15. Fixed real analyzer bug: BPF objects emit section `license` without a dot.
-- `elf`: Assemblage HF dataset pin was 404; repinned to `0d6f0c57891f09ca21c4840f420ec450959ff7e0` (index SHA-256 `2107bc85...`), 10/10 re-analyzed at `a5a30bf` with `file(1)` + `readelf -h` agreements.
-- UF2 corpus (from PR #98) is acquired but not imported to the ledger; 12 images / 2 organisations (third required before import).
+## Latest verified checkpoint — 2026-12-30
+
+- Repository: `Midnight-Abyss/Morrow`.
+- Main: `b7edb6905f17b3a787f3c84ed49fd4b926acac1f`.
+- PR #99 was merged on 2026-12-18 as `b7edb690`; do not treat it as open.
+- PR #99 added the licensed eBPF corpus and repaired ELF pin/reanalysis. The follow-on UF2 import also completed: **8/45 qualified**.
+- Current typed evidence ledger: **251 rows across 45 domains** — 174 upstream_binary, 49 generated_fixture, 15 reproducible_build, 10 compiled_upstream_source, 3 environment_sample.
+- Main scope-evidence audit run `50256604128` passed: `ok: true`, 8 ready, 37 pending, errors `[]`. Main CI run `50256604099` passed for `b7edb690`.
+- Current work: [PR #101](https://github.com/Midnight-Abyss/Morrow/pull/101), branch `research/core-oracle-qualification-20261230`. It adds focused tests for the standalone CO-RE oracle and documents its exact coverage. CI runs `52600179696` and `52600197893` were in progress/pending at the last refresh. Do not merge until the latest PR-head checks complete successfully.
 - No formal TRL; fine-tuning remains disabled.
 
 ## Immediate next work
-1. Watch PR #99 CI to green; fix real failures; do not merge without user authorization.
-2. Import/the third-organisation UF2 evidence to clear the organisation warning and qualify `uf2`.
-3. Continue licensed-corpus acquisitions: DTB (`dtc` oracle, sandbox has dtc 1.7.0), Intel HEX + SREC (`objcopy` oracle), Unicode `formal_vector` encodings, COD/OQMD alloys/compounds, `wasm` pinned revisions.
-4. Resolve owner-gated domains (Gaia DR3 CC BY-NC, ATNF no-licence, Kalshi terms, XEX no lawful source, pic_shellcode no engine).
 
-Read every file in `docs/continuity/` before further work. Preserve static-only target handling, evidence-class separation, licensing and provenance. Do not claim tests or qualification without their actual output.
+1. Finish PR #101 validation on its exact head; inspect failures and fix only demonstrated issues. Merge only after checks pass.
+2. Continue NQ-037: extend the differential oracle to currently skipped relocation kinds (especially `TYPE_MATCHES`) and test ambiguity, truncation, FWD-to-STRUCT/UNION, anonymous members, typedef cycles, nested arrays, pointer width/endianness, and enum/bitfield edge cases.
+3. Run a real pinned Linux kernel-BTF differential campaign only in an approved, non-billable lab; record kernel BTF hash, clang/bpftool/libbpf versions, campaign seed, non-zero relocation comparison count, per-object output, and disagreements. Static only: never load or execute BPF targets.
+4. Resume licensed corpus expansion with DTB (`dtc` oracle), Intel HEX and SREC (`objcopy` oracle), then other domains according to provenance and licensing gates.
+5. Keep owner-gated sources excluded: Gaia DR3 CC BY-NC, ATNF without an acceptable licence, Kalshi terms, XEX without a lawful public source, and pic_shellcode without an analyzer engine.
+
+## Mandatory operating rules
+
+- Read root `AGENTS.md`, this file, and every file in `docs/continuity/` before substantial work.
+- Refresh live branch, PR, workflow, review, and artifact state; these records are dated snapshots.
+- Preserve evidence-class separation, per-file licensing, immutable source revisions, hashes, and analyzer provenance.
+- Never execute acquired targets, load BPF programs, attach, test-run, or invoke target-controlled code.
+- Never weaken tests to obtain green CI. Report exact commands, counts, skips, and limitations.
+- No formal TRL or fine-tuning claim without the stated acceptance evidence.
+- No deployment, force-push, destructive data operation, or billable infrastructure without explicit authorization.
+- Update state, queue, both handoffs, session prompt, and append-only execution log at every substantial checkpoint.

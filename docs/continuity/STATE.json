@@ -1,15 +1,15 @@
 {
-  "snapshot_date": "2026-12-18",
+  "snapshot_date": "2026-12-30",
   "repository": "Midnight-Abyss/Morrow",
   "canonical_url": "https://github.com/Midnight-Abyss/Morrow",
-  "active_branch": "feat/ebpf-licensed-corpus-20261218",
+  "active_branch": "research/core-oracle-qualification-20261230",
   "pull_request": {
-    "number": 99,
-    "url": "https://github.com/Midnight-Abyss/Morrow/pull/99",
+    "number": 101,
+    "url": "https://github.com/Midnight-Abyss/Morrow/pull/101",
     "state": "open",
     "merged": false,
-    "head_sha": "abe8bcea0c771d330a27df43e48e14a7d3eb718d",
-    "note": "PR #99 fixes eBPF license-section detection, adds the licensed eBPF corpus (15 reproducible_build objects, 3 families), repairs the Assemblage ELF dataset pin and ELF reanalysis, and imports/qualifies ebpf and elf (7/45). CI in progress; merge is the user's call."
+    "head_sha": "32b06a3b6f718c54adb4dfdbde3e6c887746b5ad",
+    "note": "Preparatory NQ-037 slice: tests/test_core_oracle.py adds unit coverage for the standalone oracle parser/matcher; scripts/core_oracle/README.md now documents exact compared relocation families and limitations. CI for the PR head is pending/in progress; do not merge until it passes."
   },
   "comparison_at_snapshot": {
     "base": "main",
@@ -27,11 +27,11 @@
     "domains": 45,
     "evidence_rows": 237,
     "evidence_classes": {
-      "upstream_binary": 160,
       "generated_fixture": 49,
-      "reproducible_build": 15,
+      "environment_sample": 3,
+      "upstream_binary": 174,
       "compiled_upstream_source": 10,
-      "environment_sample": 3
+      "reproducible_build": 15
     },
     "analysis_revision": "85e9a48e83dedf60c448eb2cf2f036573060813e",
     "domain_analysis_revisions": {
@@ -48,16 +48,16 @@
     "live_rows_imported": 0,
     "minimum_distinct_source_families": 3,
     "source_family_identity_required_for_real_world_classes": true,
-    "rows_checked_in": 237
+    "rows_checked_in": 251
   },
   "qualification": {
     "checked_in_manifest": {
-      "rows": 237,
-      "qualified": 7,
+      "rows": 251,
+      "qualified": 8,
       "total_domains": 45,
-      "pending": 38,
-      "last_audit_run_id": null,
-      "result": "local audit passed (ok: true, errors: []); PR #99 CI pending",
+      "pending": 37,
+      "last_audit_run_id": 50256604128,
+      "result": "main post-PR #99 audit passed: ok true, errors []; 8/45 ready, 37 pending.",
       "ready_domains": [
         "pe",
         "elf",
@@ -65,7 +65,8 @@
         "jvm_class",
         "jvm_jar",
         "dotnet",
-        "ebpf"
+        "ebpf",
+        "uf2"
       ],
       "policy_minimum_source_families": 3
     },
@@ -155,22 +156,25 @@
     "scope_evidence_audit": {
       "path": ".github/workflows/scope-evidence-audit.yml",
       "last_run": {
-        "run_id": 49748909734,
+        "run_id": 50256604128,
         "result": "success",
-        "rows": 222,
-        "qualified": 5,
+        "rows": 251,
+        "qualified": 8,
         "total_domains": 45,
-        "pending": 40,
+        "pending": 37,
         "ready_domains": [
           "pe",
+          "elf",
           "macho",
-          "dotnet",
           "jvm_class",
-          "jvm_jar"
+          "jvm_jar",
+          "dotnet",
+          "ebpf",
+          "uf2"
         ],
-        "minimum_distinct_source_families": 3
+        "errors": []
       },
-      "status": "Local audit on PR #99 manifest: ok true, 237 rows, 7/45 ready (pe, elf, macho, jvm_class, jvm_jar, dotnet, ebpf), 38 pending, errors []; jsonschema 0 errors; CI pending."
+      "status": "Main audit after PR #99: success; 251 rows; 8/45 ready; 37 pending; errors []."
     },
     "full_ci": {
       "path": ".github/workflows/ci.yml",
@@ -309,6 +313,11 @@
         "windows_worker_containment": "success",
         "release_evidence_provenance": "skipped_for_pull_request_event",
         "ios_qualification": "success"
+      },
+      "latest_main_after_pr99": {
+        "run_id": 50256604099,
+        "result": "success",
+        "head_sha": "b7edb6905f17b3a787f3c84ed49fd4b926acac1f"
       }
     },
     "ground_truth_corpus": {
@@ -834,5 +843,24 @@
       "status": "ebpf domain ready after PR #99 import"
     },
     "status": "Licensed corpus acquired and imported (PR #99, CI pending)."
+  },
+  "last_merged_pr": {
+    "number": 99,
+    "url": "https://github.com/Midnight-Abyss/Morrow/pull/99",
+    "merged": true,
+    "merge_sha": "b7edb6905f17b3a787f3c84ed49fd4b926acac1f",
+    "merged_at": "2026-12-18T08:25:09Z",
+    "note": "eBPF license detection, licensed eBPF corpus, Assemblage ELF pin/reanalysis; follow-on UF2 import also completed."
+  },
+  "active_work": {
+    "pr": 101,
+    "branch": "research/core-oracle-qualification-20261230",
+    "implementation_commit": "32b06a3b6f718c54adb4dfdbde3e6c887746b5ad",
+    "ci_runs": [
+      52600179696,
+      52600197893
+    ],
+    "status": "validation pending",
+    "scope": "oracle parser/matcher tests and precise coverage documentation; no runtime analyzer or evidence manifest changes"
   }
 }

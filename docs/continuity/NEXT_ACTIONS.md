@@ -1,3 +1,33 @@
+## Latest checkpoint — 2026-12-30, PR #99 merged; UF2 qualified; NQ-037 oracle tests opened
+
+- **Main:** `b7edb6905f17b3a787f3c84ed49fd4b926acac1f`.
+- **PR #99:** merged 2026-12-18 as `b7edb690`; do not treat as open.
+- **UF2:** third licensed source organisation added; inconsistent-block images excluded; audited corpus imported; UF2 ready.
+- **Ledger:** 45 domains, 251 rows (174 upstream_binary, 49 generated_fixture, 15 reproducible_build, 10 compiled_upstream_source, 3 environment_sample).
+- **Audit:** run `50256604128` success; `ok: true`, 8/45 ready, 37 pending, errors `[]`. Ready domains: `pe`, `elf`, `macho`, `jvm_class`, `jvm_jar`, `dotnet`, `ebpf`, `uf2`.
+- **Main CI:** run `50256604099` success on `b7edb690`.
+- **PR #101:** open on `research/core-oracle-qualification-20261230`, head at last implementation checkpoint `32b06a3b6f718c54adb4dfdbde3e6c887746b5ad`; adds standalone CO-RE oracle tests and precise coverage documentation. Runs `52600179696` and `52600197893` were in progress/pending; no pass is claimed.
+
+## P0 — Validate PR #101
+
+- Inspect the latest PR-head workflow and all jobs/logs.
+- Verify `tests/test_core_oracle.py` passes under the supported Python matrix.
+- Fix only demonstrated issues; do not weaken assertions.
+- Merge only after required checks pass; refresh the handoff and verify post-merge main CI.
+
+## P1 — NQ-037: differential CO-RE validation against bpftool/libbpf
+
+- **Status:** in progress (preparatory unit-test and scope-documentation slice in PR #101; full differential campaign not yet qualified).
+- Current resolver is a conservative structural subset, not libbpf or kernel-verifier equivalence.
+- Current oracle compares field kinds `FIELD_EXISTS`, `FIELD_BYTE_OFFSET`, `FIELD_BYTE_SIZE`, `FIELD_SIGNED`, `FIELD_LSHIFT_U64`, `FIELD_RSHIFT_U64`; type kinds `TYPE_ID_LOCAL`, `TYPE_EXISTS`, `TYPE_SIZE`, `TYPE_ID_TARGET`; enum kinds `ENUMVAL_EXISTS`, `ENUMVAL_VALUE`, `ENUMVAL64_EXISTS`, `ENUMVAL64_VALUE`.
+- `TYPE_MATCHES` and unknown relocation kinds are skipped. Current campaign assumes 64-bit little-endian target.
+- Next: implement explicit `TYPE_MATCHES` semantics and fixtures; add ambiguity/truncation, FWD-to-STRUCT/UNION, anonymous member, typedef-cycle, nested-array, pointer-size/endianness, signed/unsigned enum and bitfield cases.
+- Acceptance: pinned kernel BTF snapshot/hash; pinned clang/bpftool/libbpf/toolchain; non-zero compared relocation count; exact agreement for supported cases; explicit unresolved/unsupported states for ambiguity/incomplete input; per-object outputs and reproducible campaign seed. Never load or execute targets.
+
+# Morrow — Resumable Next-Action Queue
+
+Update statuses and evidence as work proceeds. Do not mark an item complete from code presence alone.
+
 ## Latest checkpoint — 2026-12-18, licensed eBPF corpus + ELF pin fix (PR #99)
 
 - **Main:** `d794dcc` (PR #98 merged). PR #96, #97, #98 merged.

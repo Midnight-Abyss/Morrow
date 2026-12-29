@@ -324,3 +324,16 @@ Append new entries at the top. Do not rewrite prior checkpoints except to correc
 - **Changes in this checkpoint:** created root `CONTINUE_HERE.md`, `docs/continuity/CONTINUE_HERE.md`, `STATE.json`, `NEXT_ACTIONS.md`, `DECISIONS.md` and this log. These are being committed to the active research branch.
 - **Verification:** GitHub file reads and branch-vs-main comparison completed. No local test suite, workflow, live-data acquisition, corpus rehash or benchmark was run as part of this handoff update.
 - **Next:** refresh PR #50 and Actions; run current 202-row schema/audit; inspect live-domain and XEX2 workflow results; update this log with exact run IDs and outputs.
+
+
+## 2026-12-30 — Reconcile stale handoff; UF2 qualification verified; NQ-037 oracle tests opened
+
+- **Live repository:** main `b7edb6905f17b3a787f3c84ed49fd4b926acac1f`; only main existed before this session's feature branch.
+- **PR #99:** confirmed merged 2026-12-18 as `b7edb690`. The Dec 18 handoff was stale: it still called PR #99 open and UF2 unimported.
+- **UF2:** main contains the third-source-org import and qualification work; latest scope-evidence audit run `50256604128` passed with `ok: true`, 251 rows, 8/45 ready, 37 pending, errors `[]`.
+- **Ledger classes:** 174 upstream_binary, 49 generated_fixture, 15 reproducible_build, 10 compiled_upstream_source, 3 environment_sample.
+- **Main CI:** run `50256604099` completed successfully on main SHA `b7edb690`.
+- **NQ-037 reconnaissance:** reviewed `scripts/core_oracle/README.md`, `core_diff.py`, `campaign.py`, `run.sh`, and the resolver in `reverse_forge/ebpf_engine.py`. The oracle's documentation overstated its type coverage: `TYPE_MATCHES` and unknown relocation kinds are skipped. The current campaign hardcodes pointer size 8 and little-endian.
+- **PR #101:** branch `research/core-oracle-qualification-20261230`; added `tests/test_core_oracle.py` for raw BTF dump parsing, wrapper-cycle termination, array/pointer size, field matching, target-side array stride, and malformed access handling. Updated the oracle README with exact supported relocation kinds and limitations.
+- **PR #101 validation:** workflow runs `52600179696` and `52600197893` were in progress/pending at last refresh. No test pass is claimed. No runtime analyzer code, evidence manifest, or target execution changed.
+- **Next:** finish PR #101 CI; then extend `TYPE_MATCHES` and broaden the differential fixture matrix. A real campaign still requires pinned kernel BTF/toolchain, non-zero comparison count and retained per-object evidence.
