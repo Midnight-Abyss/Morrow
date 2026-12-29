@@ -45,7 +45,7 @@ TINYUF2_RELEASE = "https://github.com/adafruit/tinyuf2/releases/download/0.36.0/
 
 # UF2 family IDs from microsoft/uf2 utils/uf2families.json. Architecture labels are
 # derived from the image itself so they cannot drift from the artifact.
-UF2_ARCHITECTURES = UF2_FAMILY_ARCHITECTURES
+UF2_ARCHITECTURES = {family_id: metadata[0] for family_id, metadata in UF2_FAMILY_ARCHITECTURES.items()}
 
 def _source(project, tag, commit, spdx, markers, artifacts, *, organisation, lineage_root=None):
     return {
