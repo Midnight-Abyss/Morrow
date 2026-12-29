@@ -1,3 +1,14 @@
+## 2026-12-30 — UF2 evidence correction and RP2350 UF2 parsing
+
+- **Live state:** PR #99 merged 2026-12-18 as main `b7edb69`; post-merge workflows passed. AWS session expired, so no sandbox work was done.
+- **Defects found in the UF2 evidence merged by PR #99:** (1) CircuitPython and Pimoroni images counted as families independent of MicroPython, leaving 2 real families against a minimum of 3; (2) MicroPython v1.26.1, v1.27.0 and v1.28.0 images recorded under revision and licence of v1.29.0; (3) ESP32-S2/S3 images labelled RP2040; (4) Pico W images included although they embed separately licensed radio firmware.
+- **Correction:** 23 images, 5 families (MicroPython, TinyUF2, GP2040-CE, debugprobe, Kaluma), each pinned to a 40-character release commit with a licence hash read at that commit. Architecture is derived from the image's UF2 family ID. `scripts/merge_uf2_corpus_preview.py` now replaces its own earlier rows instead of double counting.
+- **Parser defect fixed:** `BinaryDomainEngine.parse_uf2` rejected every tested RP2350 image that starts with picotool's RP2350-E10 marker (declares "0 of 2" with no second block). The marker is recognised with the same rule as picotool `check_abs_block()`, excluded from firmware data and reported as `e10_marker_address`. `parse_uf2_images` numbers blocks per family as the UF2 specification requires. Confirmed on Raspberry Pi, Pimoroni and Kaluma images.
+- **Oracle strengthened:** agreement now compares a digest of every reconstructed (address, byte) pair, not only block and byte counts. 23/23 agree. It is a second in-repo Python implementation, not a third-party tool.
+- **Ledger:** 260 rows, 8/45 ready, audit `ok: true`, `errors: []`, jsonschema 0 errors; the other 44 domains are unchanged from main.
+- **Analysis revision:** `b9f7911a4bd0a0f6b2f1e75b7a2bd0c0ae20f712`.
+- **Open defects recorded:** NQ-040 (`decode_uf2` address gaps), NQ-042 (`analyze_wasm` decoding).
+
 ## 2026-12-18 — PR #99: licensed eBPF corpus, ELF pin fix and 7/45 qualification
 
 - **Main before PR #99:** `d794dcc` (PR #96 CO-RE enum fix + `scripts/core_oracle/`, PR #97 perf baseline, PR #98 sourcing plan + licensed UF2 corpus all merged).

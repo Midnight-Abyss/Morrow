@@ -129,6 +129,13 @@ This is the project decision record. Add new decisions with date, status, ration
 - **Consequence:** the auditor validates their exact syntax. This does not waive license verification, independent source-family identity, oracle agreement, analysis provenance or structure-level deduplication.
 
 
+## D-023 — Source families are root codebases, not repositories
+- **Date:** 2026-12-30
+- **Status:** active
+- **Decision:** `source_family_id` identifies the root codebase. Forks and downstream builds share the family of the project they derive from. Each artifact is pinned to the commit of its own release, with the licence file read at that commit.
+- **Rationale:** PR #99 qualified `uf2` with four nominal families, three of which share the MicroPython codebase. The audit script only compares identifier strings and cannot detect shared ancestry.
+- **Consequence:** ancestry must be checked during acquisition (GitHub `fork`/`parent` plus what the image actually builds from). `verified` covers the project licence only; bundled components are not individually audited, and images known to embed separately licensed vendor firmware (Pico W radio, Nordic SoftDevice) are excluded.
+
 ## D-021 — Qualify `ebpf` with reproducible builds from three licensed upstream families
 - **Date:** 2026-12-18
 - **Status:** implemented in PR #99; CI pending

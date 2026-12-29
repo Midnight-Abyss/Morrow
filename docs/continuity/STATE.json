@@ -1,15 +1,15 @@
 {
-  "snapshot_date": "2026-12-18",
+  "snapshot_date": "2026-12-30",
   "repository": "Midnight-Abyss/Morrow",
   "canonical_url": "https://github.com/Midnight-Abyss/Morrow",
-  "active_branch": "feat/ebpf-licensed-corpus-20261218",
+  "active_branch": "fix/uf2-corpus-provenance-20261230",
   "pull_request": {
     "number": 99,
     "url": "https://github.com/Midnight-Abyss/Morrow/pull/99",
-    "state": "open",
-    "merged": false,
-    "head_sha": "abe8bcea0c771d330a27df43e48e14a7d3eb718d",
-    "note": "PR #99 fixes eBPF license-section detection, adds the licensed eBPF corpus (15 reproducible_build objects, 3 families), repairs the Assemblage ELF dataset pin and ELF reanalysis, and imports/qualifies ebpf and elf (7/45). CI in progress; merge is the user's call."
+    "state": "merged",
+    "merged": true,
+    "head_sha": "4687e8c8b7000794792b52f168ae4d49a3ea3ea2",
+    "note": "Merged 2026-12-18 as b7edb69. Its UF2 evidence is corrected by fix/uf2-corpus-provenance-20261230."
   },
   "comparison_at_snapshot": {
     "base": "main",
@@ -25,9 +25,9 @@
   "manifest": {
     "path": "training_data/manifests/scope_evidence_v2.json",
     "domains": 45,
-    "evidence_rows": 237,
+    "evidence_rows": 260,
     "evidence_classes": {
-      "upstream_binary": 160,
+      "upstream_binary": 183,
       "generated_fixture": 49,
       "reproducible_build": 15,
       "compiled_upstream_source": 10,
@@ -42,22 +42,23 @@
       "jvm_class": "e7096601b1c5759854d8e9af75e5b43f608ed65c",
       "jvm_jar": "e7096601b1c5759854d8e9af75e5b43f608ed65c",
       "ebpf": "ea38831b2f47d5186bff4cea1f6d9c5b1ad9783d",
-      "elf": "a5a30bf688abda485238aad9fe8cf510de50b340"
+      "elf": "a5a30bf688abda485238aad9fe8cf510de50b340",
+      "uf2": "b9f7911a4bd0a0f6b2f1e75b7a2bd0c0ae20f712"
     },
     "counts_are_checked_in_ledger_rows_not_qualification": true,
     "live_rows_imported": 0,
     "minimum_distinct_source_families": 3,
     "source_family_identity_required_for_real_world_classes": true,
-    "rows_checked_in": 237
+    "rows_checked_in": 260
   },
   "qualification": {
     "checked_in_manifest": {
-      "rows": 237,
-      "qualified": 7,
+      "rows": 260,
+      "qualified": 8,
       "total_domains": 45,
-      "pending": 38,
+      "pending": 37,
       "last_audit_run_id": null,
-      "result": "local audit passed (ok: true, errors: []); PR #99 CI pending",
+      "result": "local audit passed (ok: true, errors: []); CI pending on fix/uf2-corpus-provenance-20261230",
       "ready_domains": [
         "pe",
         "elf",
@@ -65,7 +66,8 @@
         "jvm_class",
         "jvm_jar",
         "dotnet",
-        "ebpf"
+        "ebpf",
+        "uf2"
       ],
       "policy_minimum_source_families": 3
     },
@@ -528,24 +530,25 @@
     },
     "uf2_licensed_corpus": {
       "acquisition_script": "scripts/acquire_licensed_uf2_corpus.py",
+      "merge_preview_script": "scripts/merge_uf2_corpus_preview.py",
       "manifest": "training_data/manifests/uf2_upstream_corpus.json",
-      "images": 12,
-      "distinct_sha256": 12,
-      "organisations": 2,
-      "warning": "only two source organisations (MicroPython, Adafruit); a third organisation is required before ledger import",
-      "pr": 98,
-      "status": "merged; not imported into the ledger"
+      "images": 23,
+      "distinct_sha256": 23,
+      "source_families": 5,
+      "organisations": 6,
+      "analysis_revision": "b9f7911a4bd0a0f6b2f1e75b7a2bd0c0ae20f712",
+      "status": "imported; corrects the PR #99 import, which had only 2 independent families"
     }
   },
   "cloud": {
     "instance_id": "i-022093c0306a1e251",
     "region": "ap-south-1",
-    "last_observed_state": "running",
+    "last_observed_state": "unknown on 2026-12-30 (AWS session expired); running on 2026-12-18",
     "authorization": "user approved sandbox use for static compilation/analysis; do not use for target execution"
   },
   "readiness": {
     "formal_trl": null,
-    "interpretation": "Early integrated prototype. Static binary analysis across PE, ELF, Mach-O, JVM class/JAR, .NET and eBPF with licensed, oracle-checked evidence; 7/45 scope domains qualified. PR #99 pending CI. No formal TRL assigned; not production-ready."
+    "interpretation": "Early integrated prototype; 8/45 scope domains qualified. No formal TRL assigned; not production-ready."
   },
   "hard_constraints": [
     "Do not confuse Morrow with Reverse Forge",
@@ -558,7 +561,7 @@
   "next_action_file": "docs/continuity/NEXT_ACTIONS.md",
   "decision_file": "docs/continuity/DECISIONS.md",
   "execution_log": "docs/continuity/EXECUTION_LOG.md",
-  "source_of_truth_note": "Main d794dcc3c8746189b461e3047436262aee819778 includes PRs #96, #97 and #98. PR #99 qualifies ebpf and elf and is pending CI; current ledger is 237 rows, 7/45 qualified.",
+  "source_of_truth_note": "Main b7edb69 includes PR #99. Branch fix/uf2-corpus-provenance-20261230 corrects the uf2 evidence; ledger 260 rows, 8/45 qualified.",
   "continuity": {
     "entry_point": "CONTINUE_HERE.md",
     "docs": [
@@ -569,7 +572,7 @@
       "docs/continuity/EXECUTION_LOG.md",
       "docs/continuity/SESSION_START_PROMPT.md"
     ],
-    "source_of_truth_note": "Main d794dcc3c8746189b461e3047436262aee819778 includes PRs #96, #97 and #98. PR #99 qualifies ebpf and elf and is pending CI; current ledger is 237 rows, 7/45 qualified.",
+    "source_of_truth_note": "Main b7edb69 includes PR #99. Branch fix/uf2-corpus-provenance-20261230 corrects the uf2 evidence; ledger 260 rows, 8/45 qualified.",
     "latest_handoff_commit": "see active branch head (continuity commit on PR #99)"
   },
   "follow_up_pull_request": null,
@@ -753,6 +756,11 @@
       "number": 95,
       "merge_commit_sha": "fd61a9a0f98f943691cd0e01429c340ab6d136ac",
       "topic": "fail closed on ambiguous and truncated CO-RE target type indexes"
+    },
+    {
+      "number": 99,
+      "merge_commit_sha": "b7edb6905f17b3a787f3c84ed49fd4b926acac1f",
+      "topic": "licensed eBPF and UF2 corpora, Assemblage ELF pin fix"
     }
   ],
   "candidate_sources": {
@@ -779,16 +787,8 @@
     ],
     "acquisition_policy": "Select ten stable metallic binary records per source; choose 20 element-disjoint pairs across JARVIS and OQMD and exclude all elements already represented in Zenodo; pin JARVIS archive by MD5/size and OQMD response by SHA-256; independent pandas oracle required."
   },
-  "active_pull_requests": [
-    {
-      "number": 99,
-      "title": "Fix eBPF license detection + ELF dataset pin, qualify ebpf and elf domains (7/45)",
-      "url": "https://github.com/Midnight-Abyss/Morrow/pull/99",
-      "head_sha": "abe8bcea0c771d330a27df43e48e14a7d3eb718d",
-      "status": "ci_in_progress"
-    }
-  ],
-  "latest_verified_main_sha": "d794dcc3c8746189b461e3047436262aee819778",
+  "active_pull_requests": [],
+  "latest_verified_main_sha": "b7edb6905f17b3a787f3c84ed49fd4b926acac1f",
   "ebpf_static_analysis": {
     "core_resolution": {
       "merged_prs": [
@@ -833,6 +833,6 @@
       "legacy_unknown_license_rows_excluded": 6,
       "status": "ebpf domain ready after PR #99 import"
     },
-    "status": "Licensed corpus acquired and imported (PR #99, CI pending)."
+    "status": "Licensed corpus imported (PR #99, merged)."
   }
 }

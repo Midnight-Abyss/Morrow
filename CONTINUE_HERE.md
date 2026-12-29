@@ -10,20 +10,20 @@
 5. [Append-only execution log](docs/continuity/EXECUTION_LOG.md)
 6. [Fresh ChatGPT session prompt](docs/continuity/SESSION_START_PROMPT.md)
 
-## Latest verified checkpoint — 2026-12-18
-- Main SHA: `d794dcc` (PR #98 merged: sourcing plan + licensed UF2 corpus; PRs #96 and #97 also merged).
-- Active PR **#99** (`feat/ebpf-licensed-corpus-20261218`, head `abe8bcea`): eBPF license-section fix, licensed eBPF corpus, Assemblage ELF pin fix + reanalysis, qualification of `ebpf` and `elf`. CI in progress; merge is the user's call.
-- Typed ledger: 45 domains, 237 rows (160 upstream_binary, 49 generated_fixture, 15 reproducible_build, 10 compiled_upstream_source, 3 environment_sample).
-- Qualification: **7/45 ready** — `pe`, `elf`, `macho`, `jvm_class`, `jvm_jar`, `dotnet`, `ebpf`; 38 pending.
-- `ebpf`: 15 `reproducible_build` EM_BPF objects across 3 licensed source families (MIT/BSD-3-Clause/Apache-2.0), analyzed at `ea38831b`, `readelf`/`llvm-objdump`/`bpftool` agree on all 15. Fixed real analyzer bug: BPF objects emit section `license` without a dot.
-- `elf`: Assemblage HF dataset pin was 404; repinned to `0d6f0c57891f09ca21c4840f420ec450959ff7e0` (index SHA-256 `2107bc85...`), 10/10 re-analyzed at `a5a30bf` with `file(1)` + `readelf -h` agreements.
-- UF2 corpus (from PR #98) is acquired but not imported to the ledger; 12 images / 2 organisations (third required before import).
+## Latest verified checkpoint — 2026-12-30
+- Main SHA: `b7edb69` (PR #99 merged 2026-12-18; all post-merge workflows passed).
+- Active branch: `fix/uf2-corpus-provenance-20261230`. Corrects the UF2 evidence merged in PR #99 and fixes RP2350 UF2 parsing.
+- Typed ledger on this branch: 45 domains, 260 rows (183 upstream_binary, 49 generated_fixture, 15 reproducible_build, 10 compiled_upstream_source, 3 environment_sample).
+- Qualification: **8/45 ready**: `pe`, `elf`, `macho`, `jvm_class`, `jvm_jar`, `dotnet`, `ebpf`, `uf2`; 37 pending.
+- `uf2` correction: PR #99 counted CircuitPython (a GitHub fork of MicroPython) and Pimoroni's MicroPython builds as independent families, so its real diversity was 2, below the minimum of 3. It also pinned three MicroPython images to the wrong release and labelled ESP32 images as RP2040. Rebuilt as 23 images from 5 independent codebases, analysed at `b9f7911a`.
 - No formal TRL; fine-tuning remains disabled.
 
 ## Immediate next work
-1. Watch PR #99 CI to green; fix real failures; do not merge without user authorization.
-2. Import/the third-organisation UF2 evidence to clear the organisation warning and qualify `uf2`.
-3. Continue licensed-corpus acquisitions: DTB (`dtc` oracle, sandbox has dtc 1.7.0), Intel HEX + SREC (`objcopy` oracle), Unicode `formal_vector` encodings, COD/OQMD alloys/compounds, `wasm` pinned revisions.
-4. Resolve owner-gated domains (Gaia DR3 CC BY-NC, ATNF no-licence, Kalshi terms, XEX no lawful source, pic_shellcode no engine).
+1. Review and merge the UF2 correction branch (user's call); refresh its CI state first.
+2. **NQ-040:** fix `IDAUniversalLoader.decode_uf2`. It joins payload chunks without preserving address gaps, so on RP2350 images the marker block is appended to flash, and it labels every UF2 as RP2040.
+3. **NQ-041:** `intel_hex` corpus. Exclude images bundling a Nordic SoftDevice (separate licence): this rules out the Adafruit nRF52 `*_s140_*`/`*_s132_*` hex files and probably micro:bit V2 MicroPython.
+4. **NQ-042:** harden `analyze_wasm` before qualifying `wasm`. It decodes unknown opcodes without immediates, stops at the first nested `end`, and does not reject malformed sections.
+5. DTB (`dtc`) and SREC (`objcopy`) need the sandbox; AWS credentials have expired, so the user must run `aws login`.
+6. Owner-gated or blocked: Gaia DR3 (CC BY-NC), ATNF PSRCAT (no licence), Kalshi API terms, `xex` (no lawful public source), `pic_shellcode` (no analyzer engine).
 
 Read every file in `docs/continuity/` before further work. Preserve static-only target handling, evidence-class separation, licensing and provenance. Do not claim tests or qualification without their actual output.
