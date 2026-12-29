@@ -58,7 +58,7 @@ class TestIDAUniversalFormatsV30(unittest.TestCase):
         first = _make_uf2_block(0x10000000, b"ABCD", 0, 2, 0xE48BFF59)
         second = _make_uf2_block(0x10000200, b"WXYZ", 1, 2, 0xE48BFF59)
         image = IDAUniversalLoader.inspect_and_load(first + second, "pico2.uf2")
-        self.assertEqual(image.architecture, "ARM Cortex-M33 (RP2350)")
+        self.assertEqual(image.architecture, "ARM Cortex-M33 (RP2350 secure)")
         self.assertEqual(image.normalized_bytes, b"ABCDWXYZ")
         self.assertEqual(image.base_va, 0x10000000)
         self.assertEqual(
@@ -70,6 +70,27 @@ class TestIDAUniversalFormatsV30(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             IDAUniversalLoader.decode_uf2(first + second)
+
+
+    def test_uf2_rp2350_secure_nonsecure_and_riscv_family_ids(self):
+        secure = _make_uf2_block(0x10000000, b"SECU", 0, 1, 0xE48BFF59)
+        riscv = _make_uf2_block(0x10000000, b"RISV", 0, 1, 0xE48BFF5A)
+        nonsecure = _make_uf2_block(0x10000000, b"NONs", 0, 1, 0xE48BFF5B)
+        secure_image = IDAUniversalLoader.inspect_and_load(secure, "rp2350-secure.uf2")
+        riscv_image = IDAUniversalLoader.inspect_and_load(riscv, "rp2350-riscv.uf2")
+        nonsecure_image = IDAUniversalLoader.inspect_and_load(nonsecure, "rp2350-nonsecure.uf2")
+        self.assertEqual(secure_image.architecture, "ARM Cortex-M33 (RP2350 secure)")
+        self.assertEqual(riscv_image.architecture, "RISC-V (RP2350)")
+        self.assertEqual(nonsecure_image.architecture, "ARM Cortex-M33 (RP2350 non-secure)")
+        self.assertEqual(riscv_image.bitness, 32)
+        self.assertEqual(nonsecure_image.endianness, "little")
+
+    def test_uf2_rp2_data_partition_is_not_mislabelled_as_executable(self):
+        block = _make_uf2_block(0x10000000, b"DATA", 0, 1, 0xE48BFF58)
+        image = IDAUniversalLoader.inspect_and_load(block, "rp2-data.uf2")
+        self.assertEqual(image.architecture, "RP2XXX data partition (non-executable)")
+        self.assertEqual(image.bitness, 0)
+        self.assertEqual(image.endianness, "unknown")
 
 
     def test_uf2_esp32_architecture_comes_from_family_id(self):
@@ -103,7 +124,7 @@ class TestIDAUniversalFormatsV30(unittest.TestCase):
         marker[288:292] = b"\x04\xe3\x57\x99"
         firmware = _make_uf2_block(0x10000000, b"CODE", 0, 1, 0xE48BFF59)
         image = IDAUniversalLoader.inspect_and_load(bytes(marker) + firmware, "pico2-e10.uf2")
-        self.assertEqual(image.architecture, "ARM Cortex-M33 (RP2350)")
+        self.assertEqual(image.architecture, "ARM Cortex-M33 (RP2350 secure)")
         self.assertEqual(image.normalized_bytes, b"CODE")
         self.assertEqual(len(image.sections), 1)
         self.assertTrue(any("E10 marker excluded" in note for note in image.loader_notes))
