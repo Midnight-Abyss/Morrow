@@ -473,8 +473,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:micropython/micropython:RPI_PICO-20260824-v1.29.0.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/micropython/micropython/0fd6c573ea815774668bbb16b8e197c8822368b2/LICENSE SHA-256 80d3459978572b5bbb1dd274a98b01a625aeff467588ad69cefdf7eb607c1306",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/micropython/micropython/0fd6c573ea815774668bbb16b8e197c8822368b2/LICENSE SHA-256 80d3459978572b5bbb1dd274a98b01a625aeff467588ad69cefdf7eb607c1306; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -526,8 +526,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:micropython/micropython:RPI_PICO-20260406-v1.28.0.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/micropython/micropython/e0e9fbb17ed6fd06bb76e266ae554784c9c80804/LICENSE SHA-256 c7273a4675e28b40547b4814bf68da41954632ebbc38b3fff69f22d69850f690",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/micropython/micropython/e0e9fbb17ed6fd06bb76e266ae554784c9c80804/LICENSE SHA-256 c7273a4675e28b40547b4814bf68da41954632ebbc38b3fff69f22d69850f690; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -579,8 +579,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:micropython/micropython:RPI_PICO-20251209-v1.27.0.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/micropython/micropython/78ff170de9e32c79db6e64d3e33d2bd60002bdcd/LICENSE SHA-256 419137268636eb7d29b83c68e4f5f4494bcb172c24b18a122eb46312c4966940",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/micropython/micropython/78ff170de9e32c79db6e64d3e33d2bd60002bdcd/LICENSE SHA-256 419137268636eb7d29b83c68e4f5f4494bcb172c24b18a122eb46312c4966940; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -632,8 +632,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:micropython/micropython:RPI_PICO-20250911-v1.26.1.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/micropython/micropython/647c8b96cae7e202c7a020395b7cfe65e5b8ce04/LICENSE SHA-256 419137268636eb7d29b83c68e4f5f4494bcb172c24b18a122eb46312c4966940",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/micropython/micropython/647c8b96cae7e202c7a020395b7cfe65e5b8ce04/LICENSE SHA-256 419137268636eb7d29b83c68e4f5f4494bcb172c24b18a122eb46312c4966940; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -685,8 +685,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:adafruit/circuitpython:adafruit-circuitpython-raspberry_pi_pico-en_US-11.0.0.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/adafruit/circuitpython/490c2d0460ba38a6e25a71f16db35cf96d3fe7e5/LICENSE SHA-256 df3a94a60cdc7970f3f26d12c3aae020d02b8e7c16326e50f86bb58d53658072",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/adafruit/circuitpython/490c2d0460ba38a6e25a71f16db35cf96d3fe7e5/LICENSE SHA-256 df3a94a60cdc7970f3f26d12c3aae020d02b8e7c16326e50f86bb58d53658072; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -738,8 +738,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:adafruit/circuitpython:adafruit-circuitpython-adafruit_feather_rp2040-en_US-11.0.0.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/adafruit/circuitpython/490c2d0460ba38a6e25a71f16db35cf96d3fe7e5/LICENSE SHA-256 df3a94a60cdc7970f3f26d12c3aae020d02b8e7c16326e50f86bb58d53658072",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/adafruit/circuitpython/490c2d0460ba38a6e25a71f16db35cf96d3fe7e5/LICENSE SHA-256 df3a94a60cdc7970f3f26d12c3aae020d02b8e7c16326e50f86bb58d53658072; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -791,8 +791,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:adafruit/circuitpython:adafruit-circuitpython-raspberry_pi_pico2-en_US-11.0.0.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/adafruit/circuitpython/490c2d0460ba38a6e25a71f16db35cf96d3fe7e5/LICENSE SHA-256 df3a94a60cdc7970f3f26d12c3aae020d02b8e7c16326e50f86bb58d53658072",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/adafruit/circuitpython/490c2d0460ba38a6e25a71f16db35cf96d3fe7e5/LICENSE SHA-256 df3a94a60cdc7970f3f26d12c3aae020d02b8e7c16326e50f86bb58d53658072; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -844,8 +844,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:pimoroni/pimoroni-pico:pico-v1.29.0-2-pimoroni-micropython.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/pimoroni/pimoroni-pico/39b017a30717ed68e5ff15163bac89489acd09df/LICENSE SHA-256 f5ce971cca787863d42b9dfd8b46c32c35ec5ad1d499f7fccc0bef5f6f432df0",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/pimoroni/pimoroni-pico/39b017a30717ed68e5ff15163bac89489acd09df/LICENSE SHA-256 f5ce971cca787863d42b9dfd8b46c32c35ec5ad1d499f7fccc0bef5f6f432df0; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -897,8 +897,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:pimoroni/pimoroni-pico:pico2-v1.29.0-2-pimoroni-micropython.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/pimoroni/pimoroni-pico/39b017a30717ed68e5ff15163bac89489acd09df/LICENSE SHA-256 f5ce971cca787863d42b9dfd8b46c32c35ec5ad1d499f7fccc0bef5f6f432df0",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/pimoroni/pimoroni-pico/39b017a30717ed68e5ff15163bac89489acd09df/LICENSE SHA-256 f5ce971cca787863d42b9dfd8b46c32c35ec5ad1d499f7fccc0bef5f6f432df0; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -950,8 +950,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:pimoroni/pimoroni-pico:tiny2350-v1.29.0-2-pimoroni-micropython.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/pimoroni/pimoroni-pico/39b017a30717ed68e5ff15163bac89489acd09df/LICENSE SHA-256 f5ce971cca787863d42b9dfd8b46c32c35ec5ad1d499f7fccc0bef5f6f432df0",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/pimoroni/pimoroni-pico/39b017a30717ed68e5ff15163bac89489acd09df/LICENSE SHA-256 f5ce971cca787863d42b9dfd8b46c32c35ec5ad1d499f7fccc0bef5f6f432df0; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -1003,8 +1003,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:adafruit/tinyuf2:update-tinyuf2-adafruit_camera_esp32s3-0.36.0.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/adafruit/tinyuf2/9517e55c561416a9fa20c25edd2cbfe7fd718555/LICENSE SHA-256 c5bfb6825385bbba9b115194c61f80f0c7c1acd170282a63f9a3af2fef80b396",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/adafruit/tinyuf2/9517e55c561416a9fa20c25edd2cbfe7fd718555/LICENSE SHA-256 c5bfb6825385bbba9b115194c61f80f0c7c1acd170282a63f9a3af2fef80b396; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -1056,8 +1056,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:adafruit/tinyuf2:update-tinyuf2-adafruit_feather_esp32s2-0.36.0.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/adafruit/tinyuf2/9517e55c561416a9fa20c25edd2cbfe7fd718555/LICENSE SHA-256 c5bfb6825385bbba9b115194c61f80f0c7c1acd170282a63f9a3af2fef80b396",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/adafruit/tinyuf2/9517e55c561416a9fa20c25edd2cbfe7fd718555/LICENSE SHA-256 c5bfb6825385bbba9b115194c61f80f0c7c1acd170282a63f9a3af2fef80b396; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -1109,8 +1109,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:adafruit/tinyuf2:update-tinyuf2-adafruit_feather_esp32s3-0.36.0.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/adafruit/tinyuf2/9517e55c561416a9fa20c25edd2cbfe7fd718555/LICENSE SHA-256 c5bfb6825385bbba9b115194c61f80f0c7c1acd170282a63f9a3af2fef80b396",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/adafruit/tinyuf2/9517e55c561416a9fa20c25edd2cbfe7fd718555/LICENSE SHA-256 c5bfb6825385bbba9b115194c61f80f0c7c1acd170282a63f9a3af2fef80b396; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -1162,8 +1162,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:adafruit/tinyuf2:update-tinyuf2-adafruit_feather_esp32s3_tft-0.36.0.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/adafruit/tinyuf2/9517e55c561416a9fa20c25edd2cbfe7fd718555/LICENSE SHA-256 c5bfb6825385bbba9b115194c61f80f0c7c1acd170282a63f9a3af2fef80b396",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/adafruit/tinyuf2/9517e55c561416a9fa20c25edd2cbfe7fd718555/LICENSE SHA-256 c5bfb6825385bbba9b115194c61f80f0c7c1acd170282a63f9a3af2fef80b396; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -1215,8 +1215,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:OpenStickCommunity/GP2040-CE:GP2040-CE_0.8.0_Pico.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/OpenStickCommunity/GP2040-CE/6fbd5749cfb2f22c9d5bf5bdb9cd19f9c5f972bb/LICENSE SHA-256 c88392477680bd31292f1d61590f67de131fd45cf76c9b0a508942fd2a6a4176",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/OpenStickCommunity/GP2040-CE/6fbd5749cfb2f22c9d5bf5bdb9cd19f9c5f972bb/LICENSE SHA-256 c88392477680bd31292f1d61590f67de131fd45cf76c9b0a508942fd2a6a4176; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -1268,8 +1268,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:OpenStickCommunity/GP2040-CE:GP2040-CE_0.8.0_AdafruitKB2040.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/OpenStickCommunity/GP2040-CE/6fbd5749cfb2f22c9d5bf5bdb9cd19f9c5f972bb/LICENSE SHA-256 c88392477680bd31292f1d61590f67de131fd45cf76c9b0a508942fd2a6a4176",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/OpenStickCommunity/GP2040-CE/6fbd5749cfb2f22c9d5bf5bdb9cd19f9c5f972bb/LICENSE SHA-256 c88392477680bd31292f1d61590f67de131fd45cf76c9b0a508942fd2a6a4176; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -1321,8 +1321,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:OpenStickCommunity/GP2040-CE:GP2040-CE_0.8.0_FlatboxRev5.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/OpenStickCommunity/GP2040-CE/6fbd5749cfb2f22c9d5bf5bdb9cd19f9c5f972bb/LICENSE SHA-256 c88392477680bd31292f1d61590f67de131fd45cf76c9b0a508942fd2a6a4176",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/OpenStickCommunity/GP2040-CE/6fbd5749cfb2f22c9d5bf5bdb9cd19f9c5f972bb/LICENSE SHA-256 c88392477680bd31292f1d61590f67de131fd45cf76c9b0a508942fd2a6a4176; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -1374,8 +1374,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:raspberrypi/debugprobe:debugprobe.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/raspberrypi/debugprobe/39e3c8d15ba36cd607a276d7dfe23bde03e88be0/LICENSE SHA-256 091f3d2541eb7b65513cab7a2db53daefd388c29850e08c8e60f1a26af8dd54a",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/raspberrypi/debugprobe/39e3c8d15ba36cd607a276d7dfe23bde03e88be0/LICENSE SHA-256 091f3d2541eb7b65513cab7a2db53daefd388c29850e08c8e60f1a26af8dd54a; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -1427,8 +1427,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:raspberrypi/debugprobe:debugprobe_on_pico.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/raspberrypi/debugprobe/39e3c8d15ba36cd607a276d7dfe23bde03e88be0/LICENSE SHA-256 091f3d2541eb7b65513cab7a2db53daefd388c29850e08c8e60f1a26af8dd54a",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/raspberrypi/debugprobe/39e3c8d15ba36cd607a276d7dfe23bde03e88be0/LICENSE SHA-256 091f3d2541eb7b65513cab7a2db53daefd388c29850e08c8e60f1a26af8dd54a; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -1480,8 +1480,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:raspberrypi/debugprobe:debugprobe_on_pico2.uf2",
       "license": {
-        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/raspberrypi/debugprobe/39e3c8d15ba36cd607a276d7dfe23bde03e88be0/LICENSE SHA-256 091f3d2541eb7b65513cab7a2db53daefd388c29850e08c8e60f1a26af8dd54a",
-        "status": "verified"
+        "identifier_or_basis": "MIT; upstream LICENSE at https://raw.githubusercontent.com/raspberrypi/debugprobe/39e3c8d15ba36cd607a276d7dfe23bde03e88be0/LICENSE SHA-256 091f3d2541eb7b65513cab7a2db53daefd388c29850e08c8e60f1a26af8dd54a; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -1533,8 +1533,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:kaluma-project/kaluma:kaluma-rp2-pico-1.2.1.uf2",
       "license": {
-        "identifier_or_basis": "Apache-2.0; upstream LICENSE at https://raw.githubusercontent.com/kaluma-project/kaluma/adf24de8da993b85179dd01ba9c5e027ad3c3c84/LICENSE SHA-256 c8087d2687f2b81f1368ceaa1cdb9b0039f03913410a10c19011dda4d53c7007",
-        "status": "verified"
+        "identifier_or_basis": "Apache-2.0; upstream LICENSE at https://raw.githubusercontent.com/kaluma-project/kaluma/adf24de8da993b85179dd01ba9c5e027ad3c3c84/LICENSE SHA-256 c8087d2687f2b81f1368ceaa1cdb9b0039f03913410a10c19011dda4d53c7007; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -1586,8 +1586,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:kaluma-project/kaluma:kaluma-rp2-pico2-1.2.1.uf2",
       "license": {
-        "identifier_or_basis": "Apache-2.0; upstream LICENSE at https://raw.githubusercontent.com/kaluma-project/kaluma/adf24de8da993b85179dd01ba9c5e027ad3c3c84/LICENSE SHA-256 c8087d2687f2b81f1368ceaa1cdb9b0039f03913410a10c19011dda4d53c7007",
-        "status": "verified"
+        "identifier_or_basis": "Apache-2.0; upstream LICENSE at https://raw.githubusercontent.com/kaluma-project/kaluma/adf24de8da993b85179dd01ba9c5e027ad3c3c84/LICENSE SHA-256 c8087d2687f2b81f1368ceaa1cdb9b0039f03913410a10c19011dda4d53c7007; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
@@ -1639,8 +1639,8 @@
       "evidence_class": "upstream_binary",
       "evidence_id": "uf2:kaluma-project/kaluma:kaluma-rp2-pico-1.1.0.uf2",
       "license": {
-        "identifier_or_basis": "Apache-2.0; upstream LICENSE at https://raw.githubusercontent.com/kaluma-project/kaluma/9c7fc617237dd01b9968c826920da25e6f26d601/LICENSE SHA-256 c8087d2687f2b81f1368ceaa1cdb9b0039f03913410a10c19011dda4d53c7007",
-        "status": "verified"
+        "identifier_or_basis": "Apache-2.0; upstream LICENSE at https://raw.githubusercontent.com/kaluma-project/kaluma/9c7fc617237dd01b9968c826920da25e6f26d601/LICENSE SHA-256 c8087d2687f2b81f1368ceaa1cdb9b0039f03913410a10c19011dda4d53c7007; project LICENSE verified, but bundled third-party component coverage is not audited; artifact-level eligibility remains unknown",
+        "status": "unknown"
       },
       "lineage": {
         "build_family_id": null,
