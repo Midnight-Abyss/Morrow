@@ -46,3 +46,29 @@ cd /tmp/core && bash run.sh
   does not model load-time instruction patching.
 - A green run is evidence about the resolver's structural matching, not a
   guarantee about any specific kernel.
+
+
+## Current comparison coverage and limitations
+
+The current walker compares these relocation families:
+
+- Field: `FIELD_EXISTS`, `FIELD_BYTE_OFFSET`, `FIELD_BYTE_SIZE`,
+  `FIELD_SIGNED`, `FIELD_LSHIFT_U64`, and `FIELD_RSHIFT_U64`.
+- Type: `TYPE_ID_LOCAL`, `TYPE_EXISTS`, `TYPE_SIZE`, and
+  `TYPE_ID_TARGET`.
+- Enum: `ENUMVAL_EXISTS`, `ENUMVAL_VALUE`, `ENUMVAL64_EXISTS`, and
+  `ENUMVAL64_VALUE`.
+
+`TYPE_MATCHES` and unknown relocation kinds are currently skipped, not
+compared. The present campaign assumes a 64-bit little-endian target
+(`POINTER_SIZE = 8`, `target_byteorder="little"`). Do not use its results to
+claim 32-bit, big-endian, complete libbpf, or kernel-verifier equivalence.
+Every campaign report must retain the compared-relocation count; zero
+mismatches with zero compared relocations is not a successful qualification.
+
+The oracle parser/matcher has fast unit coverage in
+`tests/test_core_oracle.py`. Those tests validate the oracle implementation
+itself; they are not an independent libbpf oracle run. A real differential
+qualification still requires pinned tool versions, a recorded kernel BTF
+snapshot/hash, campaign parameters/seed, non-zero comparison count, and
+retained per-object outputs.
