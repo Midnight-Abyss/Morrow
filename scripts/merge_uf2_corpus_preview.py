@@ -21,8 +21,10 @@ def merge_documents(scope_evidence: dict, scope_45x10: dict, corpus: dict) -> tu
         raise ValueError("UF2 corpus must contain at least ten evidence rows")
     if any(row.get("evidence_class") != "upstream_binary" for row in evidence_rows):
         raise ValueError("UF2 corpus evidence must be upstream_binary rows")
-    if any(row.get("license", {}).get("status") != "verified" for row in evidence_rows):
-        raise ValueError("UF2 corpus evidence must have verified licenses")
+    license_statuses = {row.get("license", {}).get("status") for row in evidence_rows}
+    if not license_statuses.issubset({"verified", "unknown"}):
+        raise ValueError("UF2 corpus license status must be verified or unknown")
+    artifact_licenses_complete = license_statuses == {"verified"}
     digests = {row.get("sha256") for row in evidence_rows}
     if len(digests) < 10:
         raise ValueError("UF2 corpus must contain at least ten distinct SHA-256 digests")
@@ -70,11 +72,19 @@ def merge_documents(scope_evidence: dict, scope_45x10: dict, corpus: dict) -> tu
     capability["upstream_binary_samples"] = int(capability.get("upstream_binary_samples", 0)) + delta
     capability["current_evidence_units"] = int(capability.get("current_evidence_units", 0)) + delta
     capability["evidence_class"] = "mixed"
-    capability["evidence_note"] = (
-        f"{added} upstream UF2 firmware images with verified project licences from "
-        f"{len(families)} independent source families, plus ten generated UF2 fixtures."
-    )
-    capability["status"] = "target_met"
+    if artifact_licenses_complete:
+        capability["evidence_note"] = (
+            f"{added} upstream UF2 firmware images with artifact-level verified licences from "
+            f"{len(families)} independent source families, plus ten generated UF2 fixtures."
+        )
+        capability["status"] = "target_met"
+    else:
+        capability["evidence_note"] = (
+            f"{added} upstream UF2 firmware candidates from {len(families)} independent "
+            "source families; project licences are verified at pinned commits, but bundled "
+            "third-party component coverage is unaudited, so these rows are not readiness-eligible."
+        )
+        capability["status"] = "shortfall"
 
     manifests = scope_45x10.setdefault("source_manifests", [])
     if SOURCE_MANIFEST not in manifests:
@@ -101,9 +111,9 @@ def audit_preview(ledger_path: pathlib.Path) -> dict:
         raise RuntimeError(f"scope evidence audit emitted invalid JSON: {result.stderr[-2000:]}") from exc
     if result.returncode != 0 or not audit.get("ok"):
         raise RuntimeError("scope evidence audit failed: " + json.dumps(audit.get("errors", [])))
-    domain_results = {item["capability_id"]: item for item in audit.get("domains", [])}
-    if not domain_results.get(CAPABILITY_ID, {}).get("ready"):
-        raise RuntimeError(f"UF2 capability did not qualify: {CAPABILITY_ID}")
+    # A successful audit may correctly leave UF2 unqualified while candidate
+    # evidence has incomplete artifact-level licensing. Preserve that state in
+    # the preview instead of failing the acquisition workflow or overstating readiness.
     return audit
 
 
@@ -145,7 +155,11 @@ def main() -> int:
         "distinct_source_families": corpus["counts"]["distinct_source_families"],
         "distinct_organisations": corpus["counts"]["distinct_organisations"],
         "qualified_domains_after_preview_merge": audit["ready_domains"],
-        "uf2_ready": True,
+        "uf2_ready": next(
+            (item["ready"] for item in audit.get("domains", [])
+             if item["capability_id"] == CAPABILITY_ID),
+            False,
+        ),
         "preview_only": True,
         "main_manifests_mutated": False,
     }
