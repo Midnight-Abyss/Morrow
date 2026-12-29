@@ -91,6 +91,7 @@ class TestIDAUniversalFormatsV30(unittest.TestCase):
         self.assertEqual(image.architecture, "RP2XXX data partition (non-executable)")
         self.assertEqual(image.bitness, 0)
         self.assertEqual(image.endianness, "unknown")
+        self.assertEqual(image.sections[0]["perms"], "R--")
 
 
     def test_uf2_esp32_architecture_comes_from_family_id(self):
@@ -116,6 +117,7 @@ class TestIDAUniversalFormatsV30(unittest.TestCase):
         self.assertEqual(image.architecture, "Unknown UF2 family ID 0x12345678")
         self.assertEqual(image.bitness, 0)
         self.assertEqual(image.endianness, "unknown")
+        self.assertEqual(image.sections[0]["perms"], "R--")
 
     def test_uf2_rp2350_e10_marker_is_not_mapped_as_flash(self):
         marker = bytearray(_make_uf2_block(

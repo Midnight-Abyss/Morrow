@@ -2,15 +2,15 @@
   "snapshot_date": "2026-12-30",
   "repository": "Midnight-Abyss/Morrow",
   "canonical_url": "https://github.com/Midnight-Abyss/Morrow",
-  "active_branch": "fix/ida-uf2-address-map-20261230",
+  "active_branch": "main",
   "pull_request": {
-    "number": 102,
-    "url": "https://github.com/Midnight-Abyss/Morrow/pull/102",
-    "state": "open",
-    "merged": false,
-    "head_sha": "aabb59486d5cbc54db6b936e9db839e20644f168",
-    "base_branch": "fix/uf2-corpus-provenance-20261230",
-    "note": "Stacked NQ-040 implementation: bounded UF2 parser reused; sparse address ranges retained as sections; family-ID architecture metadata covers RP2040, RP2350 secure/RISC-V/non-secure, RP2 data partition, ESP32-S2/S3; unknown IDs remain unknown; entrypoint is unavailable. Await PR #100 merge, then retarget to main and run CI."
+    "number": 103,
+    "url": "https://github.com/Midnight-Abyss/Morrow/pull/103",
+    "state": "closed",
+    "merged": true,
+    "merged_at": "2026-12-29T20:12:21Z",
+    "merge_sha": "e26345e545ca1c4211e78e36a371c3ebe2249864",
+    "note": "Post-merge UF2 metadata hardening: registry source pinned, unknown/data-partition sections R--, RP2 data partitions excluded from executable firmware acquisition; assertion wording corrected."
   },
   "comparison_at_snapshot": {
     "base": "main",
@@ -58,8 +58,8 @@
       "qualified": 7,
       "total_domains": 45,
       "pending": 38,
-      "last_audit_run_id": null,
-      "result": "Latest PR #100 scope audit run 52601598010 passed: 7 ready / 38 pending; UF2 candidates remain license unknown and excluded.",
+      "last_audit_run_id": 52602769698,
+      "result": "Scope evidence integrity run 52602769698 passed: ok true, 7 ready / 38 pending, errors empty. UF2 candidates remain artifact-license unknown and excluded pending component-license audit.",
       "ready_domains": [
         "pe",
         "elf",
@@ -157,15 +157,15 @@
     "scope_evidence_audit": {
       "path": ".github/workflows/scope-evidence-audit.yml",
       "last_run": {
-        "run_id": 52599881839,
-        "result": "success_before_license_scope_correction",
+        "run_id": 52602769698,
+        "result": "success",
         "rows": 260,
-        "qualified": 8,
+        "qualified": 7,
         "total_domains": 45,
-        "pending": 37,
-        "note": "Superseded: run treated project LICENSE verification as artifact-level verification. Latest PR head marks UF2 rows unknown; rerun required."
+        "pending": 38,
+        "errors": 0
       },
-      "status": "PR #100 head audit run 52601598010 passed; ok true, 7 ready, 38 pending. UF2 is not readiness-eligible pending artifact component-license audit."
+      "status": "success"
     },
     "full_ci": {
       "path": ".github/workflows/ci.yml",
@@ -307,41 +307,8 @@
       }
     },
     "ground_truth_corpus": {
-      "corrected_pr_run": {
-        "run_id": 49763344440,
-        "result": "success",
-        "platforms": {
-          "linux_elf": "success",
-          "macos_macho": "success",
-          "windows_pe": "success"
-        }
-      },
-      "main_push_run": {
-        "run_id": 49763384886,
-        "result": "partial",
-        "linux_elf": "success",
-        "windows_pe": "success",
-        "macos_macho": "cancelled"
-      },
-      "status": "Corrected PR ground-truth passed Linux ELF, macOS Mach-O and Windows PE; main push macOS job cancelled after newer workflow event.",
-      "pr93_run": {
-        "run_id": 49848966568,
-        "result": "success",
-        "platforms": {
-          "linux_elf": "success",
-          "macos_macho": "success",
-          "windows_pe": "success"
-        }
-      },
-      "latest_main_run": {
-        "run_id": 49857324488,
-        "result": "success",
-        "platforms": {
-          "linux_elf": "success",
-          "macos_macho": "success",
-          "windows_pe": "success"
-        }
-      }
+      "run_id": 52604339976,
+      "status": "success"
     },
     "windows_worker_broken_pipe": {
       "pr": 62,
@@ -367,41 +334,8 @@
       }
     },
     "ios_native_qualification": {
-      "last_success": {
-        "run_id": 49760593542,
-        "result": "success",
-        "device_static_library": "success",
-        "simulator_static_library": "success",
-        "simulator_boot": "success",
-        "xcframework": "success",
-        "swift_api_integration": "success",
-        "artifact_upload": "success"
-      },
-      "corrected_pr_run": {
-        "run_id": 49763344722,
-        "status": "in_progress",
-        "active_step": "Boot an available iOS Simulator"
-      },
-      "main_push_run": {
-        "run_id": 49763384705,
-        "status": "cancelled"
-      },
-      "status": "Previous main iOS qualification passed all stages; corrected PR84 iOS run in progress at Simulator boot.",
-      "pr93_run": {
-        "run_id": 49848966514,
-        "result": "success",
-        "device_static_library": "success",
-        "simulator_static_library": "success",
-        "simulator_boot": "success",
-        "xcframework": "success",
-        "swift_api_integration": "success",
-        "artifact_upload": "success"
-      },
-      "latest_main_run": {
-        "run_id": 49857324403,
-        "result": "success",
-        "platform": "iOS device and Simulator ARM64"
-      }
+      "run_id": 52604340316,
+      "status": "success"
     },
     "jvm_upstream_corpus": {
       "path": ".github/workflows/jvm-upstream-corpus.yml",
@@ -531,6 +465,12 @@
       "organisations": 6,
       "analysis_revision": "b9f7911a4bd0a0f6b2f1e75b7a2bd0c0ae20f712",
       "status": "imported; corrects the PR #99 import, which had only 2 independent families"
+    },
+    "hardened_ci": {
+      "run_id": 52604340181,
+      "status": "success",
+      "python_matrix": "3.10/3.11/3.12 each 2106 passed, 19 skipped, 129 subtests",
+      "release_evidence": "success"
     }
   },
   "cloud": {
@@ -829,11 +769,28 @@
     "status": "Licensed corpus imported (PR #99, merged)."
   },
   "active_work": {
-    "pr": 102,
-    "branch": "fix/ida-uf2-address-map-20261230",
-    "head_sha": "aabb59486d5cbc54db6b936e9db839e20644f168",
-    "base_pr": 100,
-    "status": "implementation committed; validation pending because PR is stacked on PR #100",
-    "scope": "IDAUniversalLoader UF2 address mapping, architecture detection, entrypoint semantics, malformed and multi-family rejection"
-  }
+    "status": "all PRs #100/#102/#103 merged; main validation green",
+    "next": "audit bundled UF2 component licences; keep 23 candidates unknown until complete"
+  },
+  "last_merged_prs": [
+    {
+      "number": 100,
+      "merged": true,
+      "merge_sha": "fd4dcf0cb1142c24520c6f54441342aeffd44798"
+    },
+    {
+      "number": 102,
+      "merged": true,
+      "merge_sha": "899b455490cbab51d6c7c746f895862b464bf461"
+    },
+    {
+      "number": 103,
+      "merged": true,
+      "merge_sha": "e26345e545ca1c4211e78e36a371c3ebe2249864"
+    }
+  ],
+  "main_sha": "e26345e545ca1c4211e78e36a371c3ebe2249864",
+  "branches": [
+    "main"
+  ]
 }

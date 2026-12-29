@@ -215,6 +215,9 @@ class IDAUniversalLoader:
             bitness, endianness = 0, "unknown"
         else:
             architecture, bitness, endianness = family_metadata
+        section_perms = "R-X" if bitness > 0 else "R--"
+        for section in sections:
+            section["perms"] = section_perms
         base_va = runs[0][0]
         # UF2 carries target addresses, not an executable entrypoint. Zero is the
         # documented unavailable sentinel; never infer entry_va from base_va.
