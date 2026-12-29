@@ -604,10 +604,13 @@ def launch_native_tk_ide(binary_path: Optional[str] = None) -> None:
         bottom_nb.select(2)
 
     def run_rust_omni_audit_btn() -> None:
+        from reverse_forge.native_cli import find_native_cli
         root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        bin_exec = os.path.join(root_dir, "rust_core", "bin", "morrow-native")
+        bin_exec = find_native_cli([os.path.join(root_dir, "rust_core", "bin", "morrow-native")])
         out_lines = ["// === NATIVE RUST 55-MODULE OMNI-AUDIT ==="]
-        if os.path.isfile(bin_exec):
+        if bin_exec is None:
+            out_lines.append("No native binary is available for this platform")
+        else:
             for cmd in ("doctor", "omni-audit", "die-scan", "sleigh-lift", "esil", "vex-lift", "yara-ac", "softmmu", "wl-bindiff", "galileo-cfi"):
                 try:
                     res = subprocess.check_output([bin_exec, cmd], text=True, timeout=3).strip()

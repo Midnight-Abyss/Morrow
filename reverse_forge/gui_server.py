@@ -29,6 +29,7 @@ import http.server
 import math
 import json
 import os
+import socket
 import socketserver
 import stat
 import struct
@@ -36,6 +37,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import urllib.parse
 import uuid
 import webbrowser
@@ -4428,6 +4430,42 @@ class GUIWorkbenchHandler(http.server.BaseHTTPRequestHandler):
         request_host = self.headers.get("Host", "").strip().lower()
         return bool(request_host) and parsed.netloc.lower() == request_host
 
+    _request_body_read = False
+    MAX_DISCARD_BYTES = 1024 * 1024
+    MAX_DISCARD_SECONDS = 2.0
+
+    def finish(self) -> None:
+        if getattr(self, "command", None) == "POST" and not self._request_body_read:
+            self._discard_unread_body()
+        super().finish()
+
+    def _discard_unread_body(self) -> None:
+        """Drain a rejected request so closing the socket does not reset it.
+
+        Closing with unread data sends a TCP reset, which can destroy the error
+        response before the client reads it. Size and time are both bounded because
+        the sender may be unauthenticated.
+        """
+        deadline = time.monotonic() + self.MAX_DISCARD_SECONDS
+        try:
+            remaining = min(int(self.headers.get("Content-Length", "0")), self.MAX_DISCARD_BYTES)
+        except (AttributeError, TypeError, ValueError):
+            remaining = self.MAX_DISCARD_BYTES
+        try:
+            self.wfile.flush()
+            self.connection.shutdown(socket.SHUT_WR)
+            while remaining > 0:
+                budget = deadline - time.monotonic()
+                if budget <= 0:
+                    break
+                self.connection.settimeout(budget)
+                chunk = self.rfile.read1(min(remaining, 65536))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+        except (OSError, ValueError):
+            pass
+
     def do_POST(self) -> None:
         if not self._is_trusted_origin():
             self._json_response({"status": "error", "error": "Forbidden cross-origin request"}, status=403)
@@ -4471,6 +4509,7 @@ class GUIWorkbenchHandler(http.server.BaseHTTPRequestHandler):
             self._json_response({"status": "error", "error": "Project import or patch request exceeds the 1 MiB limit"}, status=413)
             return
 
+        self._request_body_read = True
         raw_body = self.rfile.read(content_len)
         if len(raw_body) != content_len:
             self._json_response({"status": "error", "error": "Incomplete request body"}, status=400)
@@ -5043,10 +5082,11 @@ class GUIWorkbenchHandler(http.server.BaseHTTPRequestHandler):
             if cmd not in ("doctor", "omni-audit", "version", "help"):
                 self._json_response({"status": "error", "error": f"Disallowed native command: {cmd!r}"}, status=400)
                 return
-            root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-            bin_exec = os.path.join(root, "rust_core", "bin", "morrow-native")
-            if not os.path.isfile(bin_exec):
-                self._json_response({"status": "error", "error": "Native binary not compiled"}, status=404)
+            from reverse_forge.native_cli import find_native_cli
+            bin_exec = find_native_cli([os.path.join(
+                os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rust_core", "bin", "morrow-native")])
+            if bin_exec is None:
+                self._json_response({"status": "error", "error": "No native binary is available for this platform"}, status=404)
                 return
             try:
                 out = subprocess.check_output([bin_exec, cmd], text=True, timeout=5).strip()

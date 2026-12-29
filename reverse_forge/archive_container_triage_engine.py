@@ -30,6 +30,7 @@ import zipfile
 import zlib
 
 from reverse_forge.correlation_engine import CorrelationEngine
+from reverse_forge.native_cli import find_native_cli
 from reverse_forge.pe_analyzer import PEAnalyzer
 
 
@@ -133,12 +134,7 @@ class ArchiveContainerTriageEngine:
         # Invoke the bounded Rust CLI when available; do not substitute a Python parser.
         if len(manifest_bytes) > 16 * 1024 * 1024:
             return {"available": False, "reason": "manifest_exceeds_16_mib_limit"}
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        candidates = (
-            os.path.join(root, "rust_core", "target", "release", "morrow-rs"),
-            os.path.join(root, "rust_core", "bin", "morrow-native"),
-        )
-        binary = next((p for p in candidates if os.path.isfile(p) and os.access(p, os.X_OK)), None)
+        binary = find_native_cli()
         if binary is None:
             return {"available": False, "reason": "native_axml_cli_unavailable"}
         path = None
@@ -185,12 +181,7 @@ class ArchiveContainerTriageEngine:
         # Resolve APK manifest resource references using the bounded Rust ARSC/AXML pipeline.
         if len(apk_bytes) > ArchiveContainerTriageEngine.MAX_CONTAINER_INPUT_BYTES:
             return {"available": False, "reason": "apk_exceeds_container_input_limit"}
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        candidates = (
-            os.path.join(root, "rust_core", "target", "release", "morrow-rs"),
-            os.path.join(root, "rust_core", "bin", "morrow-native"),
-        )
-        binary = next((p for p in candidates if os.path.isfile(p) and os.access(p, os.X_OK)), None)
+        binary = find_native_cli()
         if binary is None:
             return {"available": False, "reason": "native_apk_security_cli_unavailable"}
         path = None
