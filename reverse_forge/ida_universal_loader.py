@@ -173,21 +173,71 @@ class IDAUniversalLoader:
         return bytes(out), min_a, entry_va if entry_va != 0x08000000 else min_a
 
     @classmethod
+    def _decode_uf2_layout(cls, data: bytes) -> Tuple[bytes, int, int, List[Dict[str, Any]], str, int, str, List[str]]:
+        """Validate one UF2 family image and preserve sparse address ranges as sections."""
+        from .domain_data_engine import BinaryDomainEngine, UF2_FAMILY_ARCHITECTURES
+
+        image = BinaryDomainEngine.parse_uf2(data)
+        if not image.data:
+            raise ValueError("UF2 image contains no firmware payload bytes")
+
+        # Keep each contiguous address run as its own section. The normalized byte
+        # buffer is compact, while section offsets preserve the original addresses.
+        runs: List[Tuple[int, bytearray]] = []
+        previous = None
+        for address, value in sorted(image.data.items()):
+            if previous is None or address != previous + 1:
+                runs.append((address, bytearray()))
+            runs[-1][1].append(value)
+            previous = address
+
+        normalized = bytearray()
+        sections: List[Dict[str, Any]] = []
+        for index, (address, payload) in enumerate(runs):
+            offset = len(normalized)
+            normalized.extend(payload)
+            name = ".uf2_flash" if len(runs) == 1 else f".uf2_flash_{index}"
+            sections.append({
+                "name": name,
+                "vaddr": hex(address),
+                "offset": offset,
+                "vsize": len(payload),
+                "perms": "R-X",
+            })
+
+        family_id = image.family_id
+        architecture = UF2_FAMILY_ARCHITECTURES.get(
+            family_id,
+            f"Unknown UF2 family ID 0x{family_id:08x}" if family_id is not None
+            else "Unknown UF2 family (no family ID)",
+        )
+        known_family = family_id in UF2_FAMILY_ARCHITECTURES
+        base_va = runs[0][0]
+        # UF2 carries target addresses, not an executable entrypoint. Zero is the
+        # documented unavailable sentinel; never infer entry_va from base_va.
+        entry_va = 0
+        notes = [
+            f"Reconstructed {len(normalized)} firmware bytes across {len(sections)} address section(s).",
+            "UF2 does not encode an entrypoint; entry_va is unavailable (0 sentinel).",
+        ]
+        if family_id is not None:
+            notes.append(f"UF2 family ID: 0x{family_id:08x}.")
+        if image.e10_marker_address is not None:
+            notes.append(f"RP2350-E10 marker excluded from firmware at {hex(image.e10_marker_address)}.")
+        return (
+            bytes(normalized), base_va, entry_va, sections, architecture,
+            32 if known_family else 0, "little" if known_family else "unknown", notes,
+        )
+
+    @classmethod
     def decode_uf2(cls, data: bytes) -> Tuple[bytes, int, int]:
-        """Decodes UF2 512-byte microcontroller flash blocks (`UF2\\n` magic)."""
-        mem: Dict[int, bytes] = {}
-        for off in range(0, len(data) - 511, 512):
-            blk = data[off : off + 512]
-            if blk[:4] == b"UF2\n":
-                target_addr, payload_size = struct.unpack_from("<II", blk, 12)
-                payload_size = min(payload_size, 476)
-                mem[target_addr] = blk[32 : 32 + payload_size]
-        if not mem:
-            return data, 0x10000000, 0x10000000
-        min_a = min(mem.keys())
-        chunks = [mem[k] for k in sorted(mem.keys())]
-        joined = b"".join(chunks)
-        return joined, min_a, min_a
+        """Decode one contiguous UF2 image; sparse images require inspect_and_load sections."""
+        normalized, base_va, entry_va, sections, _, _, _, _ = cls._decode_uf2_layout(data)
+        if len(sections) != 1:
+            raise ValueError(
+                "UF2 image has sparse address ranges; use inspect_and_load() to preserve section addresses"
+            )
+        return normalized, base_va, entry_va
 
     @classmethod
     def inspect_and_load(cls, data: bytes, filename: str = "") -> UniversalLoadedImage:
@@ -231,19 +281,19 @@ class IDAUniversalLoader:
 
         # 3. UF2 Microcontroller Bootloader (`UF2\n`)
         if data[:4] == b"UF2\n":
-            norm, base_va, entry_va = cls.decode_uf2(data)
+            norm, base_va, entry_va, sections, architecture, bitness, endianness, notes = cls._decode_uf2_layout(data)
             return UniversalLoadedImage(
                 format_name="UF2 Microcontroller Flash Image",
                 format_family="Firmware / ROM",
-                architecture="ARM Cortex-M0+ / RP2040",
-                bitness=32,
-                endianness="little",
+                architecture=architecture,
+                bitness=bitness,
+                endianness=endianness,
                 base_va=base_va,
                 entry_va=entry_va,
                 code_offset=0,
                 normalized_bytes=norm,
-                sections=[{"name": ".uf2_flash", "vaddr": hex(base_va), "vsize": len(norm), "perms": "R-X"}],
-                loader_notes=[f"Reconstructed {len(norm)} flash bytes from UF2 blocks @ {hex(base_va)}"],
+                sections=sections,
+                loader_notes=notes,
             )
 
         # 4. Android Dalvik DEX / ODEX (`dex\n` / `dey\n`)
