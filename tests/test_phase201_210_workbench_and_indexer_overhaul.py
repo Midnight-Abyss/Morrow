@@ -2,10 +2,12 @@ import json
 import os
 import socketserver
 import threading
+import urllib.error
 import urllib.request
 import unittest
 from unittest.mock import patch
 
+from reverse_forge.native_cli import find_native_cli
 from reverse_forge.gui_server import GUIWorkbenchHandler, HTML_TEMPLATE
 from reverse_forge.whole_binary_function_indexer import WholeBinaryFunctionIndexer
 
@@ -75,10 +77,20 @@ class TestPhase201To210WorkbenchAndIndexerOverhaul(unittest.TestCase):
                 "_get_auth_user",
                 return_value=VerifiedTestPrincipal(),
             ):
-                with urllib.request.urlopen(f"{base_url}/api/native-rust?cmd=omni-audit") as r_nr:
-                    nr_doc = json.loads(r_nr.read().decode("utf-8"))
-                self.assertEqual(nr_doc["status"], "ok")
-                self.assertEqual(nr_doc["command"], "omni-audit")
+                native_cli = os.path.join(
+                    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                    "rust_core", "bin", "morrow-native",
+                )
+                native_url = f"{base_url}/api/native-rust?cmd=omni-audit"
+                if find_native_cli([native_cli]) is None:
+                    with self.assertRaises(urllib.error.HTTPError) as unavailable:
+                        urllib.request.urlopen(native_url)
+                    self.assertEqual(unavailable.exception.code, 404)
+                else:
+                    with urllib.request.urlopen(native_url) as r_nr:
+                        nr_doc = json.loads(r_nr.read().decode("utf-8"))
+                    self.assertEqual(nr_doc["status"], "ok")
+                    self.assertEqual(nr_doc["command"], "omni-audit")
 
                 with urllib.request.urlopen(
                     f"{base_url}/api/function?path={urllib.parse.quote(fixture_path)}&addr={hex(bundle.va)}"
