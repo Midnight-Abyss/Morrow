@@ -1,7 +1,18 @@
 import unittest
+import struct
 from reverse_forge.ida_universal_loader import IDAUniversalLoader, IDA_SUPPORTED_FORMATS_CATALOG
 from reverse_forge.correlation_engine import CorrelationEngine
 from reverse_forge.gui_server import HTML_TEMPLATE
+
+
+def _make_uf2_block(target, payload, block_no, total, family_id, flags=0x2000):
+    block = bytearray(512)
+    struct.pack_into("<7I", block, 0, 0x0A324655, 0x9E5D5157, flags,
+                     target, len(payload), block_no, total)
+    struct.pack_into("<I", block, 28, family_id)
+    block[32:32 + len(payload)] = payload
+    struct.pack_into("<I", block, 508, 0x0AB16F30)
+    return bytes(block)
 
 
 class TestIDAUniversalFormatsV30(unittest.TestCase):
@@ -31,15 +42,65 @@ class TestIDAUniversalFormatsV30(unittest.TestCase):
         self.assertEqual(img_srec.base_va, 0x40)
         self.assertTrue(img_srec.normalized_bytes.startswith(b"Hello, World!"))
 
-        import struct
-        uf2_blk = bytearray(512)
-        uf2_blk[:4] = b"UF2\n"
-        struct.pack_into("<II", uf2_blk, 12, 0x10000100, 8)
-        uf2_blk[32:40] = b"\x10\xb5\x04\x48\x19\x21\x10\xbd"
-        img_uf2 = IDAUniversalLoader.inspect_and_load(bytes(uf2_blk), "blink.uf2")
+        uf2_blk = _make_uf2_block(
+            0x10000100, b"\x10\xb5\x04\x48\x19\x21\x10\xbd",
+            0, 1, 0xE48BFF56,
+        )
+        img_uf2 = IDAUniversalLoader.inspect_and_load(uf2_blk, "blink.uf2")
         self.assertEqual(img_uf2.format_name, "UF2 Microcontroller Flash Image")
+        self.assertEqual(img_uf2.architecture, "ARM Cortex-M0+ (RP2040)")
         self.assertEqual(img_uf2.base_va, 0x10000100)
+        self.assertEqual(img_uf2.entry_va, 0)
         self.assertEqual(img_uf2.normalized_bytes, b"\x10\xb5\x04\x48\x19\x21\x10\xbd")
+
+
+    def test_uf2_sparse_ranges_keep_original_virtual_addresses(self):
+        first = _make_uf2_block(0x10000000, b"ABCD", 0, 2, 0xE48BFF59)
+        second = _make_uf2_block(0x10000200, b"WXYZ", 1, 2, 0xE48BFF59)
+        image = IDAUniversalLoader.inspect_and_load(first + second, "pico2.uf2")
+        self.assertEqual(image.architecture, "ARM Cortex-M33 (RP2350)")
+        self.assertEqual(image.normalized_bytes, b"ABCDWXYZ")
+        self.assertEqual(image.base_va, 0x10000000)
+        self.assertEqual(
+            image.sections,
+            [
+                {"name": ".uf2_flash_0", "vaddr": "0x10000000", "offset": 0, "vsize": 4, "perms": "R-X"},
+                {"name": ".uf2_flash_1", "vaddr": "0x10000200", "offset": 4, "vsize": 4, "perms": "R-X"},
+            ],
+        )
+        with self.assertRaises(ValueError):
+            IDAUniversalLoader.decode_uf2(first + second)
+
+    def test_uf2_architecture_is_not_guessed_for_unknown_family(self):
+        block = _make_uf2_block(0x20000000, b"DATA", 0, 1, 0x12345678)
+        image = IDAUniversalLoader.inspect_and_load(block, "unknown.uf2")
+        self.assertEqual(image.architecture, "Unknown UF2 family ID 0x12345678")
+        self.assertEqual(image.bitness, 0)
+        self.assertEqual(image.endianness, "unknown")
+
+    def test_uf2_rp2350_e10_marker_is_not_mapped_as_flash(self):
+        marker = bytearray(_make_uf2_block(
+            0x00000000, b"\xef" * 256, 0, 2, 0xE48BFF57, flags=0xA000
+        ))
+        marker[288:292] = b"\x04\xe3\x57\x99"
+        firmware = _make_uf2_block(0x10000000, b"CODE", 0, 1, 0xE48BFF59)
+        image = IDAUniversalLoader.inspect_and_load(bytes(marker) + firmware, "pico2-e10.uf2")
+        self.assertEqual(image.architecture, "ARM Cortex-M33 (RP2350)")
+        self.assertEqual(image.normalized_bytes, b"CODE")
+        self.assertEqual(len(image.sections), 1)
+        self.assertTrue(any("E10 marker excluded" in note for note in image.loader_notes))
+
+    def test_uf2_single_image_loader_rejects_multiple_families(self):
+        rp2040 = _make_uf2_block(0x10000000, b"RP20", 0, 1, 0xE48BFF56)
+        esp32 = _make_uf2_block(0x3F000000, b"ESP2", 0, 1, 0xBFDD4EEE)
+        with self.assertRaises(ValueError):
+            IDAUniversalLoader.inspect_and_load(rp2040 + esp32, "multi-family.uf2")
+
+    def test_uf2_malformed_block_is_rejected(self):
+        block = bytearray(_make_uf2_block(0x10000000, b"DATA", 0, 1, 0xE48BFF56))
+        block[508:512] = b"BAD!"
+        with self.assertRaises(ValueError):
+            IDAUniversalLoader.inspect_and_load(bytes(block), "malformed.uf2")
 
     def test_correlation_engine_identifies_all_ida_formats(self):
         ce = CorrelationEngine()
