@@ -111,7 +111,7 @@ def test_architecture_comes_from_the_image_family_id():
             MODULE.architecture_for(unknown)
 
 
-def test_make_evidence_records_verified_license_and_upstream_class():
+def test_make_evidence_records_project_license_but_keeps_artifact_eligibility_unknown():
     record = MODULE.make_evidence(
         "uf2:example:image.uf2",
         "a" * 64,
@@ -128,7 +128,9 @@ def test_make_evidence_records_verified_license_and_upstream_class():
         "https://github.com/example/project",
     )
     assert record["evidence_class"] == "upstream_binary"
-    assert record["license"]["status"] == "verified"
+    assert record["license"]["status"] == "unknown"
     assert "MIT" in record["license"]["identifier_or_basis"]
+    assert "project LICENSE verified" in record["license"]["identifier_or_basis"]
+    assert "component coverage is not audited" in record["license"]["identifier_or_basis"]
     assert record["oracle_checks"][0]["outcome"] == "agree"
     assert record["lineage"]["source_family_id"] == "https://github.com/example/project"
