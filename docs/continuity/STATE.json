@@ -2,14 +2,15 @@
   "snapshot_date": "2026-12-30",
   "repository": "Midnight-Abyss/Morrow",
   "canonical_url": "https://github.com/Midnight-Abyss/Morrow",
-  "active_branch": "fix/uf2-corpus-provenance-20261230",
+  "active_branch": "fix/ida-uf2-address-map-20261230",
   "pull_request": {
-    "number": 100,
-    "url": "https://github.com/Midnight-Abyss/Morrow/pull/100",
+    "number": 102,
+    "url": "https://github.com/Midnight-Abyss/Morrow/pull/102",
     "state": "open",
     "merged": false,
-    "head_sha": "bdf65ba2917dcab3a98bfa612fd9c102f1ffd1d7",
-    "note": "Corrects UF2 lineage, release pins, architecture labels and RP2350 parsing. The 23 images are retained as candidates; project LICENSE files are verified but bundled-component coverage is unaudited, so overall license status is unknown and UF2 is not readiness-eligible."
+    "head_sha": "aabb59486d5cbc54db6b936e9db839e20644f168",
+    "base_branch": "fix/uf2-corpus-provenance-20261230",
+    "note": "Stacked NQ-040 implementation: bounded UF2 parser reused; sparse address ranges retained as sections; family-ID architecture metadata covers RP2040, RP2350 secure/RISC-V/non-secure, RP2 data partition, ESP32-S2/S3; unknown IDs remain unknown; entrypoint is unavailable. Await PR #100 merge, then retarget to main and run CI."
   },
   "comparison_at_snapshot": {
     "base": "main",
@@ -58,7 +59,7 @@
       "total_domains": 45,
       "pending": 38,
       "last_audit_run_id": null,
-      "result": "UF2 project LICENSE files are verified but bundled-component coverage is unaudited; 23 UF2 rows are license unknown and excluded from readiness. Updated PR-head audit pending.",
+      "result": "Latest PR #100 scope audit run 52601598010 passed: 7 ready / 38 pending; UF2 candidates remain license unknown and excluded.",
       "ready_domains": [
         "pe",
         "elf",
@@ -164,7 +165,7 @@
         "pending": 37,
         "note": "Superseded: run treated project LICENSE verification as artifact-level verification. Latest PR head marks UF2 rows unknown; rerun required."
       },
-      "status": "Previous 8/45 result predates licensing-scope correction and is superseded; updated PR #100 audit pending."
+      "status": "PR #100 head audit run 52601598010 passed; ok true, 7 ready, 38 pending. UF2 is not readiness-eligible pending artifact component-license audit."
     },
     "full_ci": {
       "path": ".github/workflows/ci.yml",
@@ -828,10 +829,11 @@
     "status": "Licensed corpus imported (PR #99, merged)."
   },
   "active_work": {
-    "pr": 100,
-    "branch": "fix/uf2-corpus-provenance-20261230",
-    "head_sha": "bdf65ba2917dcab3a98bfa612fd9c102f1ffd1d7",
-    "status": "artifact-level licensing correction committed; updated CI pending",
-    "scope": "23 UF2 candidate images; project LICENSE verified, bundled component coverage unaudited, overall license status unknown; UF2 not readiness-eligible"
+    "pr": 102,
+    "branch": "fix/ida-uf2-address-map-20261230",
+    "head_sha": "aabb59486d5cbc54db6b936e9db839e20644f168",
+    "base_pr": 100,
+    "status": "implementation committed; validation pending because PR is stacked on PR #100",
+    "scope": "IDAUniversalLoader UF2 address mapping, architecture detection, entrypoint semantics, malformed and multi-family rejection"
   }
 }

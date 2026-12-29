@@ -37,6 +37,18 @@ class UF2Image:
         return len(self.data)
 
 
+# Canonical architecture labels for UF2 family IDs. Unknown IDs must remain unknown.
+UF2_FAMILY_ARCHITECTURES = {
+    0xE48BFF56: ("ARM Cortex-M0+ (RP2040)", 32, "little"),
+    0xE48BFF58: ("RP2XXX data partition (non-executable)", 0, "unknown"),
+    0xE48BFF59: ("ARM Cortex-M33 (RP2350 secure)", 32, "little"),
+    0xE48BFF5A: ("RISC-V (RP2350)", 32, "little"),
+    0xE48BFF5B: ("ARM Cortex-M33 (RP2350 non-secure)", 32, "little"),
+    0xBFDD4EEE: ("Xtensa LX7 (ESP32-S2)", 32, "little"),
+    0xC47E5767: ("Xtensa LX7 (ESP32-S3)", 32, "little"),
+}
+
+
 @dataclass(frozen=True)
 class DTBHeader:
     total_size: int

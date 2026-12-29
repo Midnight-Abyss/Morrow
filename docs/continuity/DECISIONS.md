@@ -164,3 +164,11 @@ This is the project decision record. Add new decisions with date, status, ration
 - **Decision:** a verified upstream project LICENSE does not make a firmware binary artifact license-eligible when bundled third-party component coverage is unknown. Keep project-license provenance, but set overall artifact license status to `unknown` until included components are audited or excluded.
 - **Rationale:** UF2 PR #100 verified project LICENSE files at pinned commits while explicitly not auditing bundled components. The scope auditor uses the overall license status as a readiness gate; marking these artifacts `verified` would overstate the evidence.
 - **Consequence:** the 23 UF2 images remain provenance-tracked candidates, but do not count toward real-world qualification or training eligibility. UF2 remains a shortfall (7/45 overall) until component-license inventories are complete. Do not restore `verified` to recover a readiness count.
+
+
+## D-025 — UF2 sparse address maps and entrypoint semantics
+- **Date:** 2026-12-30
+- **Status:** active
+- **Decision:** represent each contiguous UF2 address range as an explicit section; never concatenate sparse payloads as though they were contiguous. Unknown family IDs remain unknown. UF2 does not encode an entrypoint, so the loader must not infer one from the lowest programmed address.
+- **Rationale:** compact normalized bytes alone lose virtual address gaps, and assigning the lowest flash address as entrypoint invents executable semantics. Family IDs also distinguish RP2350 secure Arm, RISC-V and non-secure Arm images.
+- **Consequence:** IDA loader uses the bounded UF2 parser, preserves section offsets/virtual addresses, uses `entry_va=0` as unavailable, and rejects multi-family/malformed layouts it cannot represent.
