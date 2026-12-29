@@ -369,3 +369,17 @@ Append new entries at the top. Do not rewrite prior checkpoints except to correc
 - **Post-merge review:** canonical UF2 family metadata was pinned to Microsoft/UF2 registry commit `70fdee51cf15a487526e88ada2d52346596f80af`. Review found section permissions remained `R-X` even when architecture/bitness was unknown or the RP2 data-partition family was non-executable; the acquisition helper also accepted that data-partition family as firmware.
 - **PR #103:** sets unknown/data partition sections to `R--`, excludes RP2 data partition from executable corpus acquisition, and adds regression tests. PR #103 validation is pending.
 - **Main workflows:** post-merge hardened CI `52603031126` and iOS `52603031544` were in progress; ground-truth `52603031302` passed.
+
+
+## 2026-12-30 — PR #103 merged; final Morrow qualification complete
+
+- **Main:** `e26345e545ca1c4211e78e36a371c3ebe2249864`.
+- **Merged PRs:** #100 (UF2 provenance/parser correction), #102 (IDA UF2 address mapping), #103 (non-executable family semantics and data-partition exclusion).
+- **Branch state:** only `main` remains; no open PRs.
+- **PR #103 CI:** 19 checks succeeded; the Release Evidence workflow is skipped on PR events by design. The corresponding main hardened pipeline subsequently completed successfully.
+- **Main hardened CI:** run `52604340181` success. Python 3.10/3.11/3.12 each 2,106 passed, 19 skipped, 129 subtests; native builds, Rust/C, real-binary qualification, Windows containment and release evidence passed.
+- **iOS native qualification:** run `52604340316` success.
+- **Ground-truth corpus:** run `52604339976` success.
+- **Scope evidence integrity:** run `52602769698` success, `ok: true`, errors empty, 7 ready / 38 pending.
+- **UF2 readiness:** still a shortfall. The 23 images are candidate evidence with pinned project-license provenance, but bundled component coverage is unaudited; artifact license status remains unknown.
+- **Next:** audit bundled component licences for each image; then NQ-041 Intel HEX and NQ-042 WASM hardening.

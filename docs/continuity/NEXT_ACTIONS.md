@@ -1,3 +1,35 @@
+## Latest verified checkpoint — 2026-12-30, Morrow PR #100/#102/#103 merged
+
+- Main: `e26345e545ca1c4211e78e36a371c3ebe2249864`; only branch is `main`.
+- PRs #100, #102 and #103 merged; no open PRs.
+- Hardened CI run `52604340181`: success. Python 3.10/3.11/3.12 each 2,106 passed, 19 skipped, 129 subtests. Native builds, Rust/C, real-binary qualification, Windows containment and release evidence passed.
+- iOS run `52604340316`: success. Ground-truth run `52604339976`: success.
+- Scope audit run `52602769698`: `ok: true`, 7 ready / 38 pending, no errors.
+- UF2 remains shortfall: 23 candidate images have verified project LICENSE files but bundled component coverage is unaudited; overall license status remains unknown.
+
+## P1 — UF2 component-license audit
+- Review all bundled components for each of the 23 pinned firmware images.
+- Record component, exact revision, SPDX identifier, source URL and licence-text hash.
+- Keep artifact `license.status=unknown` until coverage is complete.
+- Promote only fully audited artifacts and rerun the scope audit before changing 7/45.
+
+## P2 — NQ-041 Intel HEX
+- Acquire provenance-pinned Intel HEX images from independent source families.
+- Exclude images bundling Nordic SoftDevice unless separately licensed and verified.
+- Add an independent parser oracle and malformed-input tests.
+
+## P2 — NQ-042 WASM
+- Harden section bounds, unknown opcode/immediate decoding and nested `end` handling.
+- Keep unknown opcodes explicit; no guessed control flow.
+
+## P3 — DTB / SREC
+- Continue only with independent parser oracles and approved non-billable resources.
+- Do not create paid cloud infrastructure without explicit approval.
+
+# Morrow — Resumable Next-Action Queue
+
+Update statuses and evidence as work proceeds. Do not mark an item complete from code presence alone.
+
 ## Latest checkpoint — 2026-12-30, PR #100/#102 merged; PR #103 post-merge hardening
 
 - Main: `899b455490cbab51d6c7c746f895862b464bf461`.
