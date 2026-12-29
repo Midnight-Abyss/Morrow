@@ -123,9 +123,44 @@ def test_merge_rejects_wrong_evidence_class():
         MODULE.merge_documents(ledger, scope, corpus)
 
 
-def test_merge_rejects_unverified_license():
+def test_merge_retains_project_licensed_candidates_without_qualifying_them():
     ledger, scope = _base_documents()
     corpus = _corpus()
-    corpus["evidence"][0]["license"]["status"] = "unknown"
-    with pytest.raises(ValueError, match="verified licenses"):
+    for row in corpus["evidence"]:
+        row["license"]["status"] = "unknown"
+        row["license"]["identifier_or_basis"] = (
+            "Project LICENSE verified at pinned commit; bundled components not audited"
+        )
+    ledger, scope = MODULE.merge_documents(ledger, scope, corpus)
+    assert len(ledger["domains"][0]["evidence"]) == 14
+    assert scope["capabilities"][0]["upstream_binary_samples"] == 14
+    assert scope["capabilities"][0]["status"] == "shortfall"
+    assert "not audited" in scope["capabilities"][0]["evidence_note"]
+
+
+def test_merge_rejects_restricted_license_status():
+    ledger, scope = _base_documents()
+    corpus = _corpus()
+    corpus["evidence"][0]["license"]["status"] = "restricted"
+    with pytest.raises(ValueError, match="verified or unknown"):
         MODULE.merge_documents(ledger, scope, corpus)
+
+
+def test_audit_preview_returns_successful_but_unqualified_audit(monkeypatch, tmp_path):
+    import json
+    from types import SimpleNamespace
+
+    audit = {
+        "ok": True,
+        "ready_domains": ["pe"],
+        "domains": [{"capability_id": "uf2", "ready": False}],
+        "errors": [],
+    }
+    monkeypatch.setattr(
+        MODULE.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0, stdout=json.dumps(audit), stderr=""
+        ),
+    )
+    assert MODULE.audit_preview(tmp_path / "candidate-ledger.json") == audit
