@@ -5,7 +5,9 @@ Manages cryptographic integrity, read-only working copy sandboxing, and scope au
 
 import hashlib
 import json
+import ntpath
 import os
+import posixpath
 import shutil
 import stat
 import fnmatch
@@ -40,6 +42,64 @@ class ActionPermission(str, Enum):
     EXTERNAL_SERVICE = "external_service"
     EXPORT_REPORT = "export_report"
     DESTRUCTIVE_OP = "destructive_op"
+
+
+_POSIX_SYSTEM_ROOTS = ("/etc", "/boot", "/root", "/bin", "/sbin", "/usr/bin", "/usr/sbin", "/sys", "/proc")
+_WINDOWS_SYSTEM_DIRS = frozenset({"windows", "program files", "program files (x86)", "programdata"})
+_WINDOWS_SYSTEM_VARS = ("SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData")
+
+
+def _is_within(path: str, root: str) -> bool:
+    return path == root or path.startswith(root.rstrip("/") + "/")
+
+
+def _is_posix_system_path(path: str) -> bool:
+    if not path.startswith("/"):
+        return False
+    # normpath keeps exactly two leading slashes, which POSIX leaves undefined.
+    normalized = "/" + posixpath.normpath(path).lstrip("/")
+    roots = set(_POSIX_SYSTEM_ROOTS)
+    if os.name == "posix":
+        # A root may itself be a link, such as /etc -> /private/etc on macOS.
+        roots.update(os.path.realpath(root) for root in _POSIX_SYSTEM_ROOTS)
+    return any(_is_within(normalized, root) for root in roots)
+
+
+def _windows_parts(path: str) -> tuple:
+    """Split a Windows path into (drive letter, comparable components)."""
+    path = path.replace("/", "\\")
+    if path[:4] in ("\\\\?\\", "\\\\.\\"):
+        path = path[4:]
+        if path[:4].lower() == "unc\\":
+            path = "\\\\" + path[4:]
+    drive, tail = ntpath.splitdrive(ntpath.normpath(path))
+    if drive.startswith("\\\\"):
+        # Administrative shares (\\host\C$) expose the drive root.
+        share = drive.rsplit("\\", 1)[-1]
+        drive = share[0] + ":" if len(share) == 2 and share[1] == "$" else ""
+    # Windows ignores case, trailing dots and spaces, and stream suffixes.
+    parts = [part.split(":", 1)[0].rstrip(". ").lower() for part in tail.split("\\")]
+    return drive.lower(), [part for part in parts if part]
+
+
+def _is_windows_system_path(path: str) -> bool:
+    drive, parts = _windows_parts(path)
+    if not drive or not parts:
+        return False
+    if parts[0] in _WINDOWS_SYSTEM_DIRS:
+        return True
+    for name in _WINDOWS_SYSTEM_VARS:
+        root_drive, root_parts = _windows_parts(os.environ.get(name, ""))
+        if root_parts and drive == root_drive and parts[:len(root_parts)] == root_parts:
+            return True
+    return False
+
+
+def is_protected_system_path(identifier: str, resolved: str) -> bool:
+    """Check a path both as supplied and as resolved, so neither form hides the other."""
+    if any(_is_posix_system_path(path) for path in (identifier, resolved)):
+        return True
+    return os.name == "nt" and any(_is_windows_system_path(path) for path in (identifier, resolved))
 
 
 class ScopeLedger:
@@ -107,11 +167,9 @@ class ScopeLedger:
 
         # Check export destination constraints
         if action in (ActionPermission.EXPORT_REPORT, ActionPermission.MODIFY_ARTIFACT, ActionPermission.DESTRUCTIVE_OP) and target_real:
-            blocked_system_roots = ("/etc", "/boot", "/root", "/bin", "/sbin", "/usr/bin", "/usr/sbin", "/sys", "/proc")
-            for br in blocked_system_roots:
-                if target_real == br or target_real.startswith(br + os.sep):
-                    self._record_audit(target_identifier, action, authorized=False, reason="Operation inside protected system directory blocked")
-                    return False
+            if is_protected_system_path(target_identifier, target_real):
+                self._record_audit(target_identifier, action, authorized=False, reason="Operation inside protected system directory blocked")
+                return False
 
         path_matched = False
         if target_real and self.allowed_paths:
