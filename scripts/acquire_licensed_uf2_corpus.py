@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Acquire license-verified UF2 firmware images from independent upstream projects.
+"""Acquire UF2 firmware candidates with pinned project-license evidence.
 
 Every artifact is an unmodified upstream release binary. Only static parsing is
-performed: no image is flashed, loaded or executed. The script records the
-upstream license file (fetched at the pinned revision), the artifact SHA-256 and
-an independent UF2 parser check alongside Morrow's own parser.
+performed: no image is flashed, loaded or executed. The script verifies and
+records each upstream project's LICENSE at the pinned revision, plus artifact
+hashes and parser agreement. Bundled third-party component licensing is not
+audited here, so the artifact-level license status remains unknown until that
+coverage review is complete.
 """
 from __future__ import annotations
 
@@ -280,8 +282,12 @@ def make_evidence(
             "toolchain": None,
         },
         "license": {
-            "status": "verified",
-            "identifier_or_basis": license_basis,
+            "status": "unknown",
+            "identifier_or_basis": (
+                license_basis
+                + "; project LICENSE verified, but bundled third-party component "
+                "coverage is not audited; artifact-level eligibility remains unknown"
+            ),
         },
         "collected_at": collected_at,
         "analysis_runs": [{
