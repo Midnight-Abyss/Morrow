@@ -111,6 +111,11 @@ def test_architecture_comes_from_the_image_family_id():
             MODULE.architecture_for(unknown)
 
 
+def test_architecture_for_excludes_rp2_data_partition():
+    with pytest.raises(ValueError, match="not executable firmware"):
+        MODULE.architecture_for([0xE48BFF58])
+
+
 def test_make_evidence_records_project_license_but_keeps_artifact_eligibility_unknown():
     record = MODULE.make_evidence(
         "uf2:example:image.uf2",
