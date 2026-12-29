@@ -1,3 +1,14 @@
+## 2026-12-30 — UF2 evidence correction and RP2350 UF2 parsing
+
+- **Live state:** PR #99 merged 2026-12-18 as main `b7edb69`; post-merge workflows passed. AWS session expired, so no sandbox work was done.
+- **Defects found in the UF2 evidence merged by PR #99:** (1) CircuitPython and Pimoroni images counted as families independent of MicroPython, leaving 2 real families against a minimum of 3; (2) MicroPython v1.26.1, v1.27.0 and v1.28.0 images recorded under revision and licence of v1.29.0; (3) ESP32-S2/S3 images labelled RP2040; (4) Pico W images included although they embed separately licensed radio firmware.
+- **Correction:** 23 images, 5 families (MicroPython, TinyUF2, GP2040-CE, debugprobe, Kaluma), each pinned to a 40-character release commit with a licence hash read at that commit. Architecture is derived from the image's UF2 family ID. `scripts/merge_uf2_corpus_preview.py` now replaces its own earlier rows instead of double counting.
+- **Parser defect fixed:** `BinaryDomainEngine.parse_uf2` rejected every tested RP2350 image that starts with picotool's RP2350-E10 marker (declares "0 of 2" with no second block). The marker is recognised with the same rule as picotool `check_abs_block()`, excluded from firmware data and reported as `e10_marker_address`. `parse_uf2_images` numbers blocks per family as the UF2 specification requires. Confirmed on Raspberry Pi, Pimoroni and Kaluma images.
+- **Oracle strengthened:** agreement now compares a digest of every reconstructed (address, byte) pair, not only block and byte counts. 23/23 agree. It is a second in-repo Python implementation, not a third-party tool.
+- **Ledger:** 260 rows, 8/45 ready, audit `ok: true`, `errors: []`, jsonschema 0 errors; the other 44 domains are unchanged from main.
+- **Analysis revision:** `b9f7911a4bd0a0f6b2f1e75b7a2bd0c0ae20f712`.
+- **Open defects recorded:** NQ-040 (`decode_uf2` address gaps), NQ-042 (`analyze_wasm` decoding).
+
 ## 2026-12-18 — PR #99: licensed eBPF corpus, ELF pin fix and 7/45 qualification
 
 - **Main before PR #99:** `d794dcc` (PR #96 CO-RE enum fix + `scripts/core_oracle/`, PR #97 perf baseline, PR #98 sourcing plan + licensed UF2 corpus all merged).
@@ -324,3 +335,15 @@ Append new entries at the top. Do not rewrite prior checkpoints except to correc
 - **Changes in this checkpoint:** created root `CONTINUE_HERE.md`, `docs/continuity/CONTINUE_HERE.md`, `STATE.json`, `NEXT_ACTIONS.md`, `DECISIONS.md` and this log. These are being committed to the active research branch.
 - **Verification:** GitHub file reads and branch-vs-main comparison completed. No local test suite, workflow, live-data acquisition, corpus rehash or benchmark was run as part of this handoff update.
 - **Next:** refresh PR #50 and Actions; run current 202-row schema/audit; inspect live-domain and XEX2 workflow results; update this log with exact run IDs and outputs.
+
+
+## 2026-12-30 — Codex review: separate project license from artifact eligibility
+
+- **Finding:** PR #100's first implementation verified each upstream project's LICENSE at the pinned commit, then set each complete firmware artifact's `license.status` to `verified`. The readiness auditor treats that field as artifact-level eligibility, but bundled third-party components were explicitly not individually audited. The Codex PR review correctly flagged this mismatch.
+- **Correction:** `scripts/acquire_licensed_uf2_corpus.py` now records the project-license proof but sets overall artifact `license.status` to `unknown` until bundled component coverage is reviewed.
+- **Merge behavior:** the UF2 preview merger retains unknown-license rows as candidates, marks the scope capability `shortfall`, and allows a successful audit to report the domain as not ready instead of failing the entire preview or claiming qualification.
+- **Data:** all 23 rows in `uf2_upstream_corpus.json` and the UF2 domain of `scope_evidence_v2.json` are marked unknown. `scope_45x10.json` records the 23 candidates but marks UF2 `shortfall`.
+- **Qualification:** expected readiness is 7/45, with 38 pending. The previous 8/45 audit (run `52599881839`) predates this correction and is superseded.
+- **Tests added/updated:** acquisition evidence now asserts unknown artifact eligibility while retaining project-license provenance; merger tests cover candidate retention, shortfall status, restricted-license rejection and successful-but-unqualified preview audits.
+- **Validation:** updated PR-head CI and scope audit have not yet completed. Do not claim the 7/45 audit result until the new run finishes.
+- **Next:** finish latest PR #100 validation, then NQ-040 IDA UF2 sparse-address handling and the per-artifact component-license inventory.

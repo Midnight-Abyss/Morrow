@@ -1,10 +1,10 @@
 # Morrow — Persistent Execution Handoff
 
-**Snapshot:** 2026-12-18  
+**Snapshot:** 2026-12-30  
 **Repository:** https://github.com/Midnight-Abyss/Morrow  
-**Verified main SHA:** `d794dcc` (PR #98 merged)  
-**Latest merged engineering PR:** #98 — license-clean sourcing plan and licensed UF2 upstream corpus  
-**Active PR:** #99 — eBPF license-section fix, licensed eBPF corpus, Assemblage ELF pin fix; qualifies `ebpf` and `elf` (7/45)  
+**Verified main SHA:** `b7edb6905f17b3a787f3c84ed49fd4b926acac1f`  
+**Latest merged engineering PR:** #99  
+**Active PR:** [#100](https://github.com/Midnight-Abyss/Morrow/pull/100) — UF2 lineage, provenance and RP2350 parsing correction  
 **Readiness:** early integrated prototype; not production-ready; no formal TRL assigned.
 
 > This is a dated handoff, not a live status API. Refresh main, open PRs, Actions, reviews and artifacts before every session.
@@ -17,26 +17,48 @@
 5. Continue the highest-priority unblocked task. Never claim a workflow result without its actual completed run and logs.
 6. At each substantial checkpoint update state, queue, both handoffs and append the execution log.
 
-## Verified engineering state
-- PR #98 merged: `docs/readiness/LICENSE_CLEAN_CORPUS_SOURCING_2026-12-18.md` and `scripts/acquire_licensed_uf2_corpus.py` with 12 real UF2 images (2 organisations; not yet imported into the ledger).
-- PR #99 open (head `abe8bcea0c771d330a27df43e48e14a7d3eb718d`):
-  - Fixed real analyzer bug: BPF ELF objects emit section `license` without a leading dot; `EBPFAnalyzer` now accepts `license` and `.license`.
-  - Licensed eBPF corpus: 15 `reproducible_build` EM_BPF objects from `cilium/ebpf` (MIT), `libbpf/libbpf-bootstrap` (BSD-3-Clause), `aya-rs/aya` (Apache-2.0); deterministic double build; `readelf`/`llvm-objdump`/`bpftool` oracles agree on all 15; imported into both ledgers.
-  - Assemblage ELF dataset pin repaired (`75927b9d...` -> `0d6f0c57891f09ca21c4840f420ec450959ff7e0`, index SHA-256 `2107bc85...`); 10/10 re-analyzed at `a5a30bf` with `file(1)` + `readelf -h` agreements; imported and qualified.
-- Typed ledger: 45 domains, 237 rows. 7/45 ready: `pe`, `elf`, `macho`, `jvm_class`, `jvm_jar`, `dotnet`, `ebpf`; 38 pending.
-- No formal TRL; fine-tuning remains disabled.
+## PR #100 — implementation and current qualification state
+
+PR #100 corrects the UF2 corpus and parser work merged earlier under PR #99:
+
+- Corrects lineage: CircuitPython and Pimoroni derivatives share MicroPython's root source family.
+- Pins each image to its own release commit and reads the project LICENSE at that exact commit.
+- Derives architecture from the UF2 family ID; excludes known Pico W images with separately licensed radio firmware.
+- Adds 23 candidate images from five root source families and improves the independent comparison to hash every reconstructed address/byte pair.
+- Handles the RP2350-E10 absolute marker only under the constrained picotool-compatible condition, excludes it from firmware memory, and reports its address.
+- Groups concatenated/multi-family UF2 blocks by family and rejects ambiguous untagged blocks.
+
+### Licensing eligibility correction
+
+Codex review found that `license.status = verified` was being used by the readiness audit even though only the upstream project's LICENSE had been checked. Bundled third-party component coverage had not been audited. That is not sufficient to label the complete firmware artifact license-eligible.
+
+The PR now retains the 23 images as provenance-tracked candidates, records the project-license hash and pinned revision, but sets overall artifact `license.status = unknown` until component coverage is reviewed. The audit excludes these rows from real-world readiness. UF2 therefore remains a shortfall, and readiness is **7/45**, not 8/45. This correction is deliberate and must not be undone merely to restore the previous count.
+
+### Validation
+
+Before the licensing correction, PR #100 passed:
+- Hardened CI: Python 3.10/3.11/3.12 each 2,094 passed, 19 skipped, 129 subtests; Rust/C, clean packaging, Linux/Windows/macOS native builds, PE/ELF/Mach-O qualification and Windows containment.
+- Ground-truth corpus, scope-evidence integrity, reanalysis workflows and iOS device/Simulator ARM64.
+- Release Evidence & Provenance was skipped for the pull-request event.
+
+Those results are tied to the pre-correction head `87ebb2ec`. The latest licensing correction commits are newer. **Do not merge until CI and the scope audit pass on the latest PR head**, showing 7/45 ready and UF2 excluded.
 
 ## Next actions
-1. Watch PR #99 CI to green; fix real failures; do not merge without explicit user authorization.
-2. Add a third UF2 source organisation and import UF2 evidence (`uf2` qualification).
-3. Continue licensed-corpus acquisitions: DTB (`dtc` oracle), Intel HEX + SREC (`objcopy` oracle), Unicode `formal_vector` encodings, COD/OQMD dataset evidence, `wasm` pinned revisions.
-4. Owner-gated or blocked: Gaia DR3 (CC BY-NC), ATNF PSRCAT (no licence), Kalshi API terms, `xex` (no lawful public source), `pic_shellcode` (no analyzer engine).
+
+1. Validate the latest PR #100 head on all required workflows; inspect failures and exact logs. Merge only after the current head is green.
+2. NQ-040: repair `IDAUniversalLoader.decode_uf2` to preserve sparse address ranges, derive architecture from family ID, reject unsupported/multi-family layouts in its single-image interface, and not infer an entrypoint from the minimum address.
+3. Audit bundled components for each UF2 image; record component names, exact versions/revisions, licences, source URLs and hashes. Promote an artifact to verified only when coverage is complete.
+4. NQ-041: Intel HEX corpus with SoftDevice-aware licence exclusions.
+5. NQ-042: harden WASM section/opcode decoding before qualification.
+6. Continue DTB/SREC and other licensed domains only with independent parser oracles and approved non-billable resources.
 
 ## Evidence and safety rules
+
 - Keep upstream binaries, compiled-upstream artifacts, generated fixtures, malformed fixtures, live datasets and environment samples distinct.
-- Unknown-license samples do not count as eligible real-world qualification or training.
+- Project LICENSE verification is not equivalent to complete artifact license coverage.
+- Unknown-license samples do not count as real-world qualification or training eligibility.
 - Parser agreement is not vulnerability ground truth.
-- Never execute acquired targets or load them as modules; static parsing and bounded analysis only.
+- Never execute acquired targets, flash firmware, or load/attach/test-run BPF.
 - Never weaken tests to obtain green CI.
-- Never merge, deploy, force-push, delete data or start billable infrastructure without explicit authorization.
-- Do not infer TRL 8 or production readiness from feature counts, corpus size or CI alone.
+- No formal TRL or fine-tuning claim without the stated evidence.
+- No merge, deploy, force-push, destructive data operation or billable cloud resource without explicit authorization.

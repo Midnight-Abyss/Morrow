@@ -30,6 +30,7 @@ class UF2Image:
     family_id: Optional[int]
     blocks: int
     data: Dict[int, int]
+    e10_marker_address: Optional[int] = None
 
     @property
     def byte_count(self) -> int:
@@ -368,12 +369,31 @@ class BinaryDomainEngine:
                     raise DomainFormatError("S-record count mismatch")
         return AddressImage("srec",memory,start,count)
 
+    @classmethod
+    def parse_uf2(cls, data: bytes, max_image_bytes: int = 64*1024*1024) -> UF2Image:
+        """Parse a UF2 file holding exactly one family image."""
+        images = cls.parse_uf2_images(data, max_image_bytes)
+        if len(images) != 1:
+            raise DomainFormatError(
+                f"UF2 file holds {len(images)} family images; use parse_uf2_images")
+        return images[0]
+
     @staticmethod
-    def parse_uf2(data: bytes, max_image_bytes: int = 64*1024*1024) -> UF2Image:
+    def parse_uf2_images(data: bytes, max_image_bytes: int = 64*1024*1024) -> Tuple[UF2Image, ...]:
+        """Parse every family image in a UF2 file, in order of first appearance.
+
+        The UF2 specification numbers blocks per family: a bootloader disregards a
+        block with a foreign family ID, including its blockNo and numBlocks.
+
+        RP2350 files may start with picotool's RP2350-E10 workaround: a lone
+        RP2XXX_ABSOLUTE block that declares "0 of 2" and carries 256 bytes of 0xEF.
+        Only that exact leading block is exempt from the completeness check; it is
+        not firmware, so its address is reported as e10_marker_address instead.
+        """
         if not data or len(data)%512:
             raise DomainFormatError("UF2 length must be a non-zero multiple of 512")
-        blocks, expected, family = {}, None, None
-        payload_total = 0
+        parsed, families = [], []
+        payload_total, marker = 0, None
         for off in range(0,len(data),512):
             b=data[off:off+512]
             m0,m1,flags,addr,n,no,total=struct.unpack_from("<7I",b,0)
@@ -382,34 +402,49 @@ class BinaryDomainEngine:
                 raise DomainFormatError(f"UF2 magic mismatch in block {off//512}")
             if n>476 or total==0 or no>=total:
                 raise DomainFormatError("invalid UF2 payload or block numbering")
-            if expected is None:
-                expected=total
-            elif total!=expected:
-                raise DomainFormatError("inconsistent UF2 total block count")
-            if no in blocks:
-                raise DomainFormatError("duplicate UF2 block number")
-            fam=struct.unpack_from("<I",b,28)[0] if flags&0x2000 else None
-            if fam is not None:
-                if family is not None and family!=fam:
-                    raise DomainFormatError("inconsistent UF2 family IDs")
-                family=fam
             if addr + n > 0x100000000:
                 raise DomainFormatError("UF2 target address range overflows 32-bit address space")
             payload_total += n
             if payload_total > max_image_bytes:
                 raise DomainFormatError("UF2 aggregate payload exceeds configured image limit")
-            blocks[no]=(addr,b[32:32+n])
-        if len(blocks)!=expected or set(blocks)!=set(range(expected)):
-            raise DomainFormatError("UF2 block set is incomplete")
-        memory={}
-        for no in sorted(blocks):
-            addr,payload=blocks[no]
-            for j,value in enumerate(payload):
-                a=addr+j
-                if a in memory and memory[a]!=value:
-                    raise DomainFormatError(f"conflicting UF2 overlap at 0x{a:x}")
-                memory[a]=value
-        return UF2Image(family,expected,memory)
+            fam=struct.unpack_from("<I",b,28)[0] if flags&0x2000 else None
+            # Same acceptance rule as picotool check_abs_block(): the extension flag is
+            # optional, but when set it must carry UF2_EXTENSION_RP2_IGNORE_BLOCK.
+            if (off==0 and len(data)>512 and fam==0xE48BFF57 and flags&~0x8000==0x2000
+                    and (no,total,n)==(0,2,256) and b[32:288]==b"\xef"*256
+                    and (not flags&0x8000 or b[288:292]==b"\x04\xe3\x57\x99")):
+                marker=addr
+                continue
+            if fam is not None and fam not in families:
+                families.append(fam)
+            parsed.append((fam,no,total,addr,b[32:32+n]))
+        if len(families)>1 and any(entry[0] is None for entry in parsed):
+            raise DomainFormatError("UF2 blocks without a family ID are ambiguous in a multi-family file")
+        images=[]
+        for family in families or [None]:
+            blocks, expected = {}, None
+            for fam,no,total,addr,payload in parsed:
+                if fam is not None and fam!=family:
+                    continue
+                if expected is None:
+                    expected=total
+                elif total!=expected:
+                    raise DomainFormatError("inconsistent UF2 total block count")
+                if no in blocks:
+                    raise DomainFormatError("duplicate UF2 block number")
+                blocks[no]=(addr,payload)
+            if len(blocks)!=expected:
+                raise DomainFormatError("UF2 block set is incomplete")
+            memory={}
+            for no in sorted(blocks):
+                addr,payload=blocks[no]
+                for j,value in enumerate(payload):
+                    a=addr+j
+                    if a in memory and memory[a]!=value:
+                        raise DomainFormatError(f"conflicting UF2 overlap at 0x{a:x}")
+                    memory[a]=value
+            images.append(UF2Image(family,expected,memory,marker))
+        return tuple(images)
 
     @staticmethod
     def parse_dtb_header(data: bytes) -> DTBHeader:

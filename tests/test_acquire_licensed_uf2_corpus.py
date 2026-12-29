@@ -35,8 +35,33 @@ def test_independent_uf2_profile_agrees_with_morrow_parser():
     data = _image()
     profile = MODULE.independent_uf2_profile(data)
     image = BinaryDomainEngine.parse_uf2(data)
-    assert profile == {"blocks": 2, "payload_bytes": 8, "family_ids": [0xE48BFF56]}
+    assert profile == {
+        "blocks": 2, "payload_bytes": 8, "family_ids": [0xE48BFF56],
+        "e10_marker_address": None, "memory_sha256": MODULE.memory_sha256(image.data),
+    }
     assert image.blocks == 2 and image.byte_count == 8
+
+
+def test_independent_uf2_profile_agrees_on_rp2350_e10_marker():
+    from reverse_forge.domain_data_engine import BinaryDomainEngine
+
+    marker = bytearray(_block(0, 2, 0x10FFFF00, b"\xef" * 256, MODULE.RP2XXX_ABSOLUTE))
+    for flags, ext in ((0x2000, 0), (0xA000, 0x9957E304)):
+        struct.pack_into("<I", marker, 8, flags)
+        struct.pack_into("<I", marker, 288, ext)
+        data = bytes(marker) + _image()
+        profile = MODULE.independent_uf2_profile(data)
+        image = BinaryDomainEngine.parse_uf2(data)
+        assert profile["e10_marker_address"] == image.e10_marker_address == 0x10FFFF00
+        assert profile["memory_sha256"] == MODULE.memory_sha256(image.data)
+    struct.pack_into("<I", marker, 288, 0)
+    with pytest.raises(ValueError, match="inconsistent|incomplete|duplicate"):
+        MODULE.independent_uf2_profile(bytes(marker) + _image())
+
+
+def test_memory_digest_detects_content_change_at_equal_length():
+    assert MODULE.memory_sha256({0: 1, 1: 2}) != MODULE.memory_sha256({0: 1, 1: 3})
+    assert MODULE.memory_sha256({0: 1}) != MODULE.memory_sha256({4: 1})
 
 
 def test_independent_uf2_profile_rejects_bad_magic():
@@ -60,7 +85,33 @@ def test_sources_span_three_organisations_and_three_families():
     assert len({name for source in MODULE.SOURCES for name, _ in source["artifacts"]}) >= 10
 
 
-def test_make_evidence_records_verified_license_and_upstream_class():
+def test_micropython_derivatives_share_one_source_family():
+    root = "https://github.com/micropython/micropython"
+    by_project = {source["project"]: source["family"] for source in MODULE.SOURCES}
+    assert by_project["adafruit/circuitpython"] == root
+    assert by_project["pimoroni/pimoroni-pico"] == root
+    independent = {source["family"] for source in MODULE.SOURCES} - {root}
+    assert len(independent) >= 3
+
+
+def test_each_image_is_pinned_to_its_own_release_commit():
+    for source in MODULE.SOURCES:
+        assert len(source["revision"]) == 40 and int(source["revision"], 16)
+        assert f"/{source['revision']}/LICENSE" in source["license_url"]
+        version = source["tag"].removeprefix("debugprobe-").removeprefix("v")
+        for name, url in source["artifacts"]:
+            assert version in url, (name, source["tag"])
+
+
+def test_architecture_comes_from_the_image_family_id():
+    assert "RP2040" in MODULE.architecture_for([0xE48BFF56])
+    assert "ESP32-S3" in MODULE.architecture_for([0xC47E5767])
+    for unknown in ([], [0x12345678], [0xE48BFF56, 0xE48BFF59]):
+        with pytest.raises(ValueError, match="unrecognised UF2 family"):
+            MODULE.architecture_for(unknown)
+
+
+def test_make_evidence_records_project_license_but_keeps_artifact_eligibility_unknown():
     record = MODULE.make_evidence(
         "uf2:example:image.uf2",
         "a" * 64,
@@ -77,7 +128,9 @@ def test_make_evidence_records_verified_license_and_upstream_class():
         "https://github.com/example/project",
     )
     assert record["evidence_class"] == "upstream_binary"
-    assert record["license"]["status"] == "verified"
+    assert record["license"]["status"] == "unknown"
     assert "MIT" in record["license"]["identifier_or_basis"]
+    assert "project LICENSE verified" in record["license"]["identifier_or_basis"]
+    assert "component coverage is not audited" in record["license"]["identifier_or_basis"]
     assert record["oracle_checks"][0]["outcome"] == "agree"
     assert record["lineage"]["source_family_id"] == "https://github.com/example/project"

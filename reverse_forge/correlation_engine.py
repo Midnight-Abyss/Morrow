@@ -147,11 +147,17 @@ class CorrelationEngine:
         elif fmt == "eBPF ELF":
             format_info = EBPFAnalyzer.analyze_elf(data)
         elif fmt == "UF2 Firmware":
-            image = BinaryDomainEngine.parse_uf2(data)
-            addresses = sorted(image.data)
-            format_info = {"format":fmt,"family_id":hex(image.family_id) if image.family_id is not None else None,
-                           "block_count":image.blocks,"byte_count":image.byte_count,
-                           "address_range":[addresses[0],addresses[-1]+1] if addresses else None}
+            images = [{"family_id":hex(image.family_id) if image.family_id is not None else None,
+                       "block_count":image.blocks,"byte_count":image.byte_count,
+                       "address_range":[min(image.data),max(image.data)+1] if image.data else None,
+                       "rp2350_e10_marker_address":image.e10_marker_address}
+                      for image in BinaryDomainEngine.parse_uf2_images(data)]
+            # A multi-family file has no single family or address range; report each image.
+            sole = images[0] if len(images) == 1 else {}
+            format_info = {"format":fmt,"family_id":sole.get("family_id"),
+                           "block_count":sum(i["block_count"] for i in images),
+                           "byte_count":sum(i["byte_count"] for i in images),
+                           "address_range":sole.get("address_range"),"images":images}
         elif fmt in {"Intel HEX Firmware","Motorola S-Record Firmware"}:
             text_data = data.decode("ascii",errors="strict")
             image = (BinaryDomainEngine.parse_intel_hex(text_data) if fmt == "Intel HEX Firmware"

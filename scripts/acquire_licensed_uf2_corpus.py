@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Acquire license-verified UF2 firmware images from independent upstream projects.
+"""Acquire UF2 firmware candidates with pinned project-license evidence.
 
 Every artifact is an unmodified upstream release binary. Only static parsing is
-performed: no image is flashed, loaded or executed. The script records the
-upstream license file (fetched at the pinned revision), the artifact SHA-256 and
-an independent UF2 parser check alongside Morrow's own parser.
+performed: no image is flashed, loaded or executed. The script verifies and
+records each upstream project's LICENSE at the pinned revision, plus artifact
+hashes and parser agreement. Bundled third-party component licensing is not
+audited here, so the artifact-level license status remains unknown until that
+coverage review is complete.
 """
 from __future__ import annotations
 
@@ -32,98 +34,126 @@ MAX_LICENSE_BYTES = 128 * 1024
 UF2_MAGIC0 = 0x0A324655
 UF2_MAGIC1 = 0x9E5D5157
 UF2_MAGIC_END = 0x0AB16F30
+RP2XXX_ABSOLUTE = 0xE48BFF57
 
-# Pinned revisions and exact upstream URLs. Only artifacts whose upstream project
-# releases under a verified permissive license are listed.
+MICROPYTHON = "https://github.com/micropython/micropython"
+MIT_MARKERS = ("MIT License", "Permission is hereby granted")
+GP2040_RELEASE = "https://github.com/OpenStickCommunity/GP2040-CE/releases/download/v0.8.0/"
+DEBUGPROBE_RELEASE = "https://github.com/raspberrypi/debugprobe/releases/download/debugprobe-v2.3.1/"
+KALUMA_RELEASE = "https://github.com/kaluma-project/kaluma/releases/download/"
+TINYUF2_RELEASE = "https://github.com/adafruit/tinyuf2/releases/download/0.36.0/"
+
+# UF2 family IDs from microsoft/uf2 utils/uf2families.json. Architecture labels are
+# derived from the image itself so they cannot drift from the artifact.
+UF2_ARCHITECTURES = {
+    0xE48BFF56: "ARM Cortex-M0+ (RP2040)",
+    0xE48BFF59: "ARM Cortex-M33 (RP2350)",
+    0xBFDD4EEE: "Xtensa LX7 (ESP32-S2)",
+    0xC47E5767: "Xtensa LX7 (ESP32-S3)",
+}
+
+
+def _source(project, tag, commit, spdx, markers, artifacts, *, organisation, lineage_root=None):
+    return {
+        # Family identity is the root codebase, not the repository: forks and
+        # downstream builds of one codebase are not independent evidence.
+        "family": lineage_root or f"https://github.com/{project}",
+        "organisation": organisation,
+        "project": project,
+        "tag": tag,
+        "revision": commit,
+        "spdx": spdx,
+        "license_url": f"https://raw.githubusercontent.com/{project}/{commit}/LICENSE",
+        "license_markers": markers,
+        "artifacts": artifacts,
+    }
+
+
+def _micropython(version, commit, build_date):
+    name = f"RPI_PICO-{build_date}-{version}.uf2"
+    return _source(
+        "micropython/micropython", version, commit, "MIT", MIT_MARKERS,
+        ((name, f"https://micropython.org/resources/firmware/{name}"),),
+        organisation="MicroPython",
+    )
+
+
+# Each image is pinned to the commit its own release tag resolves to. Wireless
+# (Pico W) images are not listed because they embed separately licensed vendor
+# radio firmware that the project LICENSE does not cover.
 SOURCES = (
-    {
-        "family": "https://github.com/micropython/micropython",
-        "organisation": "MicroPython",
-        "project": "micropython/micropython",
-        "revision": "v1.29.0",
-        "spdx": "MIT",
-        "license_url": "https://raw.githubusercontent.com/micropython/micropython/v1.29.0/LICENSE",
-        "license_markers": ("Permission is hereby granted", "MIT License"),
-        "artifacts": (
-            ("RPI_PICO-20260824-v1.29.0.uf2",
-             "https://micropython.org/resources/firmware/RPI_PICO-20260824-v1.29.0.uf2"),
-            ("RPI_PICO-20260406-v1.28.0.uf2",
-             "https://micropython.org/resources/firmware/RPI_PICO-20260406-v1.28.0.uf2"),
-            ("RPI_PICO-20251209-v1.27.0.uf2",
-             "https://micropython.org/resources/firmware/RPI_PICO-20251209-v1.27.0.uf2"),
-            ("RPI_PICO-20250911-v1.26.1.uf2",
-             "https://micropython.org/resources/firmware/RPI_PICO-20250911-v1.26.1.uf2"),
+    _micropython("v1.29.0", "0fd6c573ea815774668bbb16b8e197c8822368b2", "20260824"),
+    _micropython("v1.28.0", "e0e9fbb17ed6fd06bb76e266ae554784c9c80804", "20260406"),
+    _micropython("v1.27.0", "78ff170de9e32c79db6e64d3e33d2bd60002bdcd", "20251209"),
+    _micropython("v1.26.1", "647c8b96cae7e202c7a020395b7cfe65e5b8ce04", "20250911"),
+    _source(
+        "adafruit/circuitpython", "11.0.0", "490c2d0460ba38a6e25a71f16db35cf96d3fe7e5",
+        "MIT", ("Permission is hereby granted", "MIT"),
+        tuple(
+            (f"adafruit-circuitpython-{board}-en_US-11.0.0.uf2",
+             f"https://downloads.circuitpython.org/bin/{board}/en_US/"
+             f"adafruit-circuitpython-{board}-en_US-11.0.0.uf2")
+            for board in ("raspberry_pi_pico", "adafruit_feather_rp2040", "raspberry_pi_pico2")
         ),
-    },
-    {
-        "family": "https://github.com/adafruit/circuitpython",
-        "organisation": "Adafruit",
-        "project": "adafruit/circuitpython",
-        "revision": "11.0.0",
-        "spdx": "MIT",
-        "license_url": "https://raw.githubusercontent.com/adafruit/circuitpython/11.0.0/LICENSE",
-        "license_markers": ("Permission is hereby granted", "MIT"),
-        "artifacts": (
-            ("adafruit-circuitpython-raspberry_pi_pico-en_US-11.0.0.uf2",
-             "https://downloads.circuitpython.org/bin/raspberry_pi_pico/en_US/"
-             "adafruit-circuitpython-raspberry_pi_pico-en_US-11.0.0.uf2"),
-            ("adafruit-circuitpython-raspberry_pi_pico_w-en_US-11.0.0.uf2",
-             "https://downloads.circuitpython.org/bin/raspberry_pi_pico_w/en_US/"
-             "adafruit-circuitpython-raspberry_pi_pico_w-en_US-11.0.0.uf2"),
-            ("adafruit-circuitpython-adafruit_feather_rp2040-en_US-11.0.0.uf2",
-             "https://downloads.circuitpython.org/bin/adafruit_feather_rp2040/en_US/"
-             "adafruit-circuitpython-adafruit_feather_rp2040-en_US-11.0.0.uf2"),
-            ("adafruit-circuitpython-raspberry_pi_pico2-en_US-11.0.0.uf2",
-             "https://downloads.circuitpython.org/bin/raspberry_pi_pico2/en_US/"
-             "adafruit-circuitpython-raspberry_pi_pico2-en_US-11.0.0.uf2"),
-        ),
-    },
-    {
-        "family": "https://github.com/adafruit/tinyuf2",
-        "organisation": "Adafruit",
-        "project": "adafruit/tinyuf2",
-        "revision": "0.36.0",
-        "spdx": "MIT",
-        "license_url": "https://raw.githubusercontent.com/adafruit/tinyuf2/0.36.0/LICENSE",
-        "license_markers": ("Permission is hereby granted", "MIT"),
-        "artifacts": (
-            ("update-tinyuf2-adafruit_camera_esp32s3-0.36.0.uf2",
-             "https://github.com/adafruit/tinyuf2/releases/download/0.36.0/"
-             "update-tinyuf2-adafruit_camera_esp32s3-0.36.0.uf2"),
-            ("update-tinyuf2-adafruit_feather_esp32s2-0.36.0.uf2",
-             "https://github.com/adafruit/tinyuf2/releases/download/0.36.0/"
-             "update-tinyuf2-adafruit_feather_esp32s2-0.36.0.uf2"),
-            ("update-tinyuf2-adafruit_feather_esp32s3-0.36.0.uf2",
-             "https://github.com/adafruit/tinyuf2/releases/download/0.36.0/"
-             "update-tinyuf2-adafruit_feather_esp32s3-0.36.0.uf2"),
-            ("update-tinyuf2-adafruit_feather_esp32s3_tft-0.36.0.uf2",
-             "https://github.com/adafruit/tinyuf2/releases/download/0.36.0/"
-             "update-tinyuf2-adafruit_feather_esp32s3_tft-0.36.0.uf2"),
-        ),
-    },
-    {
-        "family": "https://github.com/pimoroni/pimoroni-pico",
-        "organisation": "Pimoroni",
-        "project": "pimoroni/pimoroni-pico",
-        "revision": "v1.29.0-2",
-        "spdx": "MIT",
-        "license_url": "https://raw.githubusercontent.com/pimoroni/pimoroni-pico/v1.29.0-2/LICENSE",
-        "license_markers": ("MIT License", "Permission is hereby granted"),
-        # Only artifacts with a single consistent UF2 block numbering are listed.
-        # Pimoroni's RP2350 builds (pico2, tiny2350) prepend an erase block with
-        # flags 0xa000 and its own total block count, which both our parser and the
-        # independent oracle reject as inconsistent; they are excluded rather than
-        # relaxed into an untested format variant here.
-        "artifacts": (
-            ("pico-v1.29.0-2-pimoroni-micropython.uf2",
+        organisation="Adafruit", lineage_root=MICROPYTHON,
+    ),
+    _source(
+        "pimoroni/pimoroni-pico", "v1.29.0-2", "39b017a30717ed68e5ff15163bac89489acd09df",
+        "MIT", MIT_MARKERS,
+        tuple(
+            (f"{board}-v1.29.0-2-pimoroni-micropython.uf2",
              "https://github.com/pimoroni/pimoroni-pico/releases/download/v1.29.0-2/"
-             "pico-v1.29.0-2-pimoroni-micropython.uf2"),
-            ("picow-v1.29.0-2-pimoroni-micropython.uf2",
-             "https://github.com/pimoroni/pimoroni-pico/releases/download/v1.29.0-2/"
-             "picow-v1.29.0-2-pimoroni-micropython.uf2"),
+             f"{board}-v1.29.0-2-pimoroni-micropython.uf2")
+            for board in ("pico", "pico2", "tiny2350")
         ),
-    },
+        organisation="Pimoroni", lineage_root=MICROPYTHON,
+    ),
+    _source(
+        "adafruit/tinyuf2", "0.36.0", "9517e55c561416a9fa20c25edd2cbfe7fd718555",
+        "MIT", MIT_MARKERS,
+        tuple(
+            (f"update-tinyuf2-{board}-0.36.0.uf2", f"{TINYUF2_RELEASE}update-tinyuf2-{board}-0.36.0.uf2")
+            for board in ("adafruit_camera_esp32s3", "adafruit_feather_esp32s2",
+                          "adafruit_feather_esp32s3", "adafruit_feather_esp32s3_tft")
+        ),
+        organisation="Adafruit",
+    ),
+    _source(
+        "OpenStickCommunity/GP2040-CE", "v0.8.0", "6fbd5749cfb2f22c9d5bf5bdb9cd19f9c5f972bb",
+        "MIT", MIT_MARKERS,
+        tuple(
+            (f"GP2040-CE_0.8.0_{board}.uf2", f"{GP2040_RELEASE}GP2040-CE_0.8.0_{board}.uf2")
+            for board in ("Pico", "AdafruitKB2040", "FlatboxRev5")
+        ),
+        organisation="OpenStickCommunity",
+    ),
+    _source(
+        "raspberrypi/debugprobe", "debugprobe-v2.3.1", "39e3c8d15ba36cd607a276d7dfe23bde03e88be0",
+        "MIT", MIT_MARKERS,
+        tuple((name, DEBUGPROBE_RELEASE + name) for name in (
+            "debugprobe.uf2", "debugprobe_on_pico.uf2", "debugprobe_on_pico2.uf2")),
+        organisation="Raspberry Pi",
+    ),
+    _source(
+        "kaluma-project/kaluma", "1.2.1", "adf24de8da993b85179dd01ba9c5e027ad3c3c84",
+        "Apache-2.0", ("Apache License", "Version 2.0"),
+        tuple((name, KALUMA_RELEASE + "1.2.1/" + name) for name in (
+            "kaluma-rp2-pico-1.2.1.uf2", "kaluma-rp2-pico2-1.2.1.uf2")),
+        organisation="Kaluma",
+    ),
+    _source(
+        "kaluma-project/kaluma", "1.1.0", "9c7fc617237dd01b9968c826920da25e6f26d601",
+        "Apache-2.0", ("Apache License", "Version 2.0"),
+        (("kaluma-rp2-pico-1.1.0.uf2", KALUMA_RELEASE + "1.1.0/kaluma-rp2-pico-1.1.0.uf2"),),
+        organisation="Kaluma",
+    ),
 )
+
+
+def architecture_for(family_ids: list[int]) -> str:
+    if len(family_ids) != 1 or family_ids[0] not in UF2_ARCHITECTURES:
+        raise ValueError(f"unrecognised UF2 family IDs: {[hex(v) for v in family_ids]}")
+    return UF2_ARCHITECTURES[family_ids[0]]
 
 
 def utc_now() -> str:
@@ -156,14 +186,29 @@ def fetch(url: str, max_bytes: int) -> bytes:
     raise RuntimeError(f"fetch failed after three attempts: {url}: {last_error}")
 
 
+def is_e10_marker(chunk: bytes) -> bool:
+    """RP2350-E10 workaround block, as defined by picotool gen_abs_block()."""
+    head = struct.pack("<2I", UF2_MAGIC0, UF2_MAGIC1)
+    tail = struct.pack("<4I", 256, 0, 2, RP2XXX_ABSOLUTE) + b"\xef" * 256
+    flags = chunk[8:12]
+    tagged = flags == struct.pack("<I", 0xA000) and chunk[288:292] == struct.pack("<I", 0x9957E304)
+    return chunk[:8] == head and chunk[16:288] == tail and (
+        tagged or flags == struct.pack("<I", 0x2000))
+
+
 def independent_uf2_profile(data: bytes) -> dict:
     """Minimal independent UF2 parser used as a structural oracle.
 
     It does not import Morrow code and only reads invariant fields: block magic,
-    block numbering, declared block count, payload windows and family IDs.
+    block numbering, declared block count, payload windows and family IDs. A corpus
+    image must hold one family, optionally preceded by the RP2350-E10 marker.
     """
     if not data or len(data) % 512:
         raise ValueError("UF2 length must be a non-zero multiple of 512")
+    marker = None
+    if len(data) > 512 and is_e10_marker(data[:512]):
+        marker = struct.unpack_from("<I", data, 12)[0]
+        data = data[512:]
     blocks: dict[int, tuple[int, bytes]] = {}
     expected = None
     families: set[int] = set()
@@ -186,6 +231,8 @@ def independent_uf2_profile(data: bytes) -> dict:
         blocks[no] = (addr, chunk[32:32 + n])
     if expected is None or len(blocks) != expected:
         raise ValueError("UF2 block set is incomplete")
+    if len(families) > 1:
+        raise ValueError("corpus UF2 image spans several families")
     memory: dict[int, int] = {}
     for no in sorted(blocks):
         addr, payload = blocks[no]
@@ -194,7 +241,18 @@ def independent_uf2_profile(data: bytes) -> dict:
             if address in memory and memory[address] != value:
                 raise ValueError(f"conflicting UF2 overlap at 0x{address:x}")
             memory[address] = value
-    return {"blocks": expected, "payload_bytes": len(memory), "family_ids": sorted(families)}
+    content = hashlib.sha256()
+    for address in sorted(memory):
+        content.update(struct.pack("<IB", address, memory[address]))
+    return {
+        "blocks": expected, "payload_bytes": len(memory), "family_ids": sorted(families),
+        "e10_marker_address": marker, "memory_sha256": content.hexdigest(),
+    }
+
+
+def memory_sha256(memory: dict[int, int]) -> str:
+    """Digest of every (address, byte) pair, so agreement covers content not just counts."""
+    return sha256(b"".join(struct.pack("<IB", a, memory[a]) for a in sorted(memory)))
 
 
 def make_evidence(
@@ -224,8 +282,12 @@ def make_evidence(
             "toolchain": None,
         },
         "license": {
-            "status": "verified",
-            "identifier_or_basis": license_basis,
+            "status": "unknown",
+            "identifier_or_basis": (
+                license_basis
+                + "; project LICENSE verified, but bundled third-party component "
+                "coverage is not audited; artifact-level eligibility remains unknown"
+            ),
         },
         "collected_at": collected_at,
         "analysis_runs": [{
@@ -259,7 +321,8 @@ def verify_license(source: dict, collected: dict) -> str:
     if not all(marker in license_text for marker in markers):
         raise RuntimeError(f"upstream license text did not match {source['spdx']}: {source['license_url']}")
     license_digest = sha256(license_bytes)
-    collected[source["family"]] = {
+    collected[f"{source['project']}@{source['tag']}"] = {
+        "commit": source["revision"],
         "spdx": source["spdx"],
         "url": source["license_url"],
         "sha256": license_digest,
@@ -294,8 +357,12 @@ def acquire(output_dir: pathlib.Path, analysis_revision: str) -> dict:
             image = BinaryDomainEngine.parse_uf2(data)
             if image.blocks != profile["blocks"] or image.byte_count != profile["payload_bytes"]:
                 raise RuntimeError(f"Morrow/independent UF2 disagreement: {name}")
-            if image.family_id is not None and [image.family_id] != profile["family_ids"]:
+            if [image.family_id] != profile["family_ids"]:
                 raise RuntimeError(f"UF2 family ID disagreement: {name}")
+            if image.e10_marker_address != profile["e10_marker_address"]:
+                raise RuntimeError(f"UF2 RP2350-E10 marker disagreement: {name}")
+            if memory_sha256(image.data) != profile["memory_sha256"]:
+                raise RuntimeError(f"UF2 reconstructed memory disagreement: {name}")
 
             (artifact_dir / name).write_bytes(data)
             families.add(source["family"])
@@ -315,15 +382,16 @@ def acquire(output_dir: pathlib.Path, analysis_revision: str) -> dict:
                 engine_version,
                 oracle_version,
                 f"blocks={profile['blocks']}; payload_bytes={profile['payload_bytes']}; "
-                f"family_ids={profile['family_ids']}",
+                f"family_ids={profile['family_ids']}; e10_marker={profile['e10_marker_address']}; "
+                f"memory_sha256={profile['memory_sha256']}",
                 {
                     "name": name,
                     "size_bytes": len(data),
                     "format": "UF2",
-                    "architecture": "ARM Cortex-M/RP2040 UF2",
+                    "architecture": architecture_for(profile["family_ids"]),
                     "download_url": url,
-                    "package_id": f"{source['project']}@{source['revision']}",
-                    "package_version": source["revision"],
+                    "package_id": f"{source['project']}@{source['tag']}",
+                    "package_version": source["tag"],
                     "member_path": None,
                     "source_path": source["license_url"],
                     "source_snapshot_sha256": license_digest,
@@ -333,13 +401,17 @@ def acquire(output_dir: pathlib.Path, analysis_revision: str) -> dict:
             artifacts.append({
                 "name": name,
                 "project": source["project"],
+                "source_family": source["family"],
+                "tag": source["tag"],
                 "revision": source["revision"],
+                "architecture": architecture_for(profile["family_ids"]),
                 "licence": source["spdx"],
                 "sha256": digest,
                 "size_bytes": len(data),
                 "blocks": profile["blocks"],
                 "payload_bytes": profile["payload_bytes"],
                 "family_ids": profile["family_ids"],
+                "e10_marker_address": profile["e10_marker_address"],
                 "oracle": "agree",
                 "execution_performed": False,
             })
@@ -364,7 +436,10 @@ def acquire(output_dir: pathlib.Path, analysis_revision: str) -> dict:
         "analysis_revision": analysis_revision,
         "policy": (
             "Static parsing only. No firmware image is flashed, loaded or executed. "
-            "Each upstream LICENSE file is fetched at the pinned revision and hashed."
+            "Each upstream LICENSE file is fetched at the image's own release commit and hashed. "
+            "Forks and downstream builds share the source family of their root codebase. "
+            "Licence status covers the project LICENSE; bundled third-party components are "
+            "not individually audited."
         ),
         "counts": {
             "uf2_upstream_binary": len(artifacts),

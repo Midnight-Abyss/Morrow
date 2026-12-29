@@ -71,6 +71,25 @@ def test_merge_adds_fourteen_upstream_uf2_samples():
     assert scope["evidence_units"] == 24
 
 
+def test_reimport_replaces_prior_corpus_rows_without_double_counting():
+    ledger, scope = _base_documents()
+    first = _corpus()
+    for row in first["evidence"]:
+        row["evidence_id"] = "uf2:" + row["evidence_id"]
+    ledger, scope = MODULE.merge_documents(ledger, scope, first)
+    ledger["domains"][0]["evidence"].append({"evidence_id": "unrelated-row"})
+    second = _corpus(rows=12)
+    for row in second["evidence"]:
+        row["evidence_id"] = "uf2:" + row["evidence_id"]
+    ledger, scope = MODULE.merge_documents(ledger, scope, second)
+    ids = [row["evidence_id"] for row in ledger["domains"][0]["evidence"]]
+    assert len(ids) == len(set(ids)) == 13
+    assert "unrelated-row" in ids
+    assert scope["capabilities"][0]["upstream_binary_samples"] == 12
+    assert scope["capabilities"][0]["current_evidence_units"] == 22
+    assert scope["evidence_units"] == 22
+
+
 def test_merge_rejects_duplicate_evidence_ids():
     ledger, scope = _base_documents()
     ledger["domains"][0]["evidence"].append({"evidence_id": "uf2-0"})
@@ -104,9 +123,44 @@ def test_merge_rejects_wrong_evidence_class():
         MODULE.merge_documents(ledger, scope, corpus)
 
 
-def test_merge_rejects_unverified_license():
+def test_merge_retains_project_licensed_candidates_without_qualifying_them():
     ledger, scope = _base_documents()
     corpus = _corpus()
-    corpus["evidence"][0]["license"]["status"] = "unknown"
-    with pytest.raises(ValueError, match="verified licenses"):
+    for row in corpus["evidence"]:
+        row["license"]["status"] = "unknown"
+        row["license"]["identifier_or_basis"] = (
+            "Project LICENSE verified at pinned commit; bundled components not audited"
+        )
+    ledger, scope = MODULE.merge_documents(ledger, scope, corpus)
+    assert len(ledger["domains"][0]["evidence"]) == 14
+    assert scope["capabilities"][0]["upstream_binary_samples"] == 14
+    assert scope["capabilities"][0]["status"] == "shortfall"
+    assert "not audited" in scope["capabilities"][0]["evidence_note"]
+
+
+def test_merge_rejects_restricted_license_status():
+    ledger, scope = _base_documents()
+    corpus = _corpus()
+    corpus["evidence"][0]["license"]["status"] = "restricted"
+    with pytest.raises(ValueError, match="verified or unknown"):
         MODULE.merge_documents(ledger, scope, corpus)
+
+
+def test_audit_preview_returns_successful_but_unqualified_audit(monkeypatch, tmp_path):
+    import json
+    from types import SimpleNamespace
+
+    audit = {
+        "ok": True,
+        "ready_domains": ["pe"],
+        "domains": [{"capability_id": "uf2", "ready": False}],
+        "errors": [],
+    }
+    monkeypatch.setattr(
+        MODULE.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0, stdout=json.dumps(audit), stderr=""
+        ),
+    )
+    assert MODULE.audit_preview(tmp_path / "candidate-ledger.json") == audit

@@ -1,4 +1,60 @@
-## Latest checkpoint — 2026-12-18, licensed eBPF corpus + ELF pin fix (PR #99)
+## Latest checkpoint — 2026-12-30, UF2 lineage/parser correction with artifact-license gate
+
+- **Main:** `b7edb6905f17b3a787f3c84ed49fd4b926acac1f`; PR #99 merged.
+- **PR #100:** open on `fix/uf2-corpus-provenance-20261230`. It corrects UF2 lineage, per-release pins, architecture labels, RP2350-E10 marker parsing and full memory-digest comparison.
+- **Codex review finding:** project LICENSE verification was incorrectly treated as complete artifact license eligibility. Bundled third-party component coverage is not audited.
+- **Correction committed:** 23 UF2 evidence rows remain in the typed ledger as candidates, but `license.status=unknown`; the scope auditor excludes them. `scope_45x10.json` marks UF2 `shortfall`, with an explicit component-license audit next action.
+- **Readiness:** 7/45 ready, 38 pending. Ready: `pe`, `elf`, `macho`, `jvm_class`, `jvm_jar`, `dotnet`, `ebpf`. UF2 is not qualified.
+- **Prior validation baseline:** before the licensing correction, PR #100's hardened CI passed Python 3.10/3.11/3.12 (2,094 passed, 19 skipped, 129 subtests each), native builds, Rust/C, ground-truth, scope audit and iOS ARM64. Those results do not validate the latest commits; updated PR-head CI is pending.
+
+## P0 — Validate PR #100's latest head
+
+- Verify Python matrix, hardened CI, packaging, native builds, iOS, ground-truth and scope-evidence integrity.
+- Confirm audit reports 7/45 ready and UF2 not ready; unknown-license candidate rows must not count toward the real-world floor.
+- Inspect all job logs and the latest Codex review comments. Merge only after the latest head passes.
+
+## P1 — NQ-040: repair IDAUniversalLoader UF2 reconstruction
+
+- Preserve sparse address ranges as distinct sections rather than concatenating payload chunks and shifting addresses.
+- Derive architecture from the UF2 family ID; unknown family IDs must remain unknown, not default to RP2040.
+- Reuse the bounded UF2 parser for validation; reject malformed or multi-family layouts if the loader's single-image API cannot represent them.
+- Do not infer an entrypoint from the lowest programmed address; UF2 does not encode an entrypoint.
+- Add regression tests for gaps, RP2040/RP2350/ESP32 family IDs, E10 marker, malformed blocks, and multi-family files.
+
+## P1 — UF2 component-license audit
+
+- Review each of the 23 image builds at its pinned source commit.
+- Record included third-party components, exact source/revision, licence identifier and licence-text hash.
+- Keep an image `unknown` until every bundled component is covered or excluded.
+- Promote only fully audited artifacts to `verified`; rerun the scope audit before changing UF2 readiness.
+
+## P2 — NQ-041 / NQ-042
+
+- NQ-041: Intel HEX corpus; exclude images bundling a Nordic SoftDevice unless separately licensed and verified.
+- NQ-042: harden WASM unknown-opcode/immediate decoding, nested `end` handling and section validation before qualification.
+
+# Morrow — Resumable Next-Action Queue
+
+Update statuses and evidence as work proceeds. Do not mark an item complete from code presence alone.
+
+## Latest checkpoint — 2026-12-30, UF2 evidence correction
+
+- Main SHA: `b7edb69` (PR #99 merged 2026-12-18; all post-merge workflows passed).
+- Active branch: `fix/uf2-corpus-provenance-20261230`. Corrects the UF2 evidence merged in PR #99 and fixes RP2350 UF2 parsing.
+- Typed ledger on this branch: 45 domains, 260 rows (183 upstream_binary, 49 generated_fixture, 15 reproducible_build, 10 compiled_upstream_source, 3 environment_sample).
+- Qualification: **8/45 ready**: `pe`, `elf`, `macho`, `jvm_class`, `jvm_jar`, `dotnet`, `ebpf`, `uf2`; 37 pending.
+- `uf2` correction: PR #99 counted CircuitPython (a GitHub fork of MicroPython) and Pimoroni's MicroPython builds as independent families, so its real diversity was 2, below the minimum of 3. It also pinned three MicroPython images to the wrong release and labelled ESP32 images as RP2040. Rebuilt as 23 images from 5 independent codebases, analysed at `b9f7911a`.
+- No formal TRL; fine-tuning remains disabled.
+
+### Queue
+1. Review and merge the UF2 correction branch (user's call); refresh its CI state first.
+2. **NQ-040:** fix `IDAUniversalLoader.decode_uf2`. It joins payload chunks without preserving address gaps, so on RP2350 images the marker block is appended to flash, and it labels every UF2 as RP2040.
+3. **NQ-041:** `intel_hex` corpus. Exclude images bundling a Nordic SoftDevice (separate licence): this rules out the Adafruit nRF52 `*_s140_*`/`*_s132_*` hex files and probably micro:bit V2 MicroPython.
+4. **NQ-042:** harden `analyze_wasm` before qualifying `wasm`. It decodes unknown opcodes without immediates, stops at the first nested `end`, and does not reject malformed sections.
+5. DTB (`dtc`) and SREC (`objcopy`) need the sandbox; AWS credentials have expired, so the user must run `aws login`.
+6. Owner-gated or blocked: Gaia DR3 (CC BY-NC), ATNF PSRCAT (no licence), Kalshi API terms, `xex` (no lawful public source), `pic_shellcode` (no analyzer engine).
+
+## Checkpoint — 2026-12-18, licensed eBPF corpus + ELF pin fix (PR #99)
 
 - **Main:** `d794dcc` (PR #98 merged). PR #96, #97, #98 merged.
 - **PR #99:** open; branch `feat/ebpf-licensed-corpus-20261218`, head `abe8bcea0c771d330a27df43e48e14a7d3eb718d`. CI in progress; merge is the user's call.
