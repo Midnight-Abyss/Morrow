@@ -1,6 +1,7 @@
 import hashlib
 import json
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,7 +28,7 @@ class TestInvestigationSessionSchema(unittest.TestCase):
     @staticmethod
     def _rewrite_checkpoint(db, session_id, *, schema_version=None, remove_embedded=False,
                             embedded_schema=None):
-        with sqlite3.connect(db) as conn:
+        with closing(sqlite3.connect(db)) as conn, conn:
             row = conn.execute(
                 "SELECT checkpoint_json FROM sessions WHERE session_id=?", (session_id,)
             ).fetchone()
@@ -55,7 +56,7 @@ class TestInvestigationSessionSchema(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             db, store = self._store(temp)
             self._checkpoint(store)
-            with sqlite3.connect(db) as conn:
+            with closing(sqlite3.connect(db)) as conn, conn:
                 row = conn.execute(
                     "SELECT schema_version, checkpoint_json FROM sessions WHERE session_id='inv_schema'"
                 ).fetchone()
