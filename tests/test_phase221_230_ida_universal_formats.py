@@ -71,6 +71,24 @@ class TestIDAUniversalFormatsV30(unittest.TestCase):
         with self.assertRaises(ValueError):
             IDAUniversalLoader.decode_uf2(first + second)
 
+
+    def test_uf2_esp32_architecture_comes_from_family_id(self):
+        esp32s2 = _make_uf2_block(0x3F000000, b"S2FW", 0, 1, 0xBFDD4EEE)
+        esp32s3 = _make_uf2_block(0x3F000000, b"S3FW", 0, 1, 0xC47E5767)
+        image_s2 = IDAUniversalLoader.inspect_and_load(esp32s2, "esp32s2.uf2")
+        image_s3 = IDAUniversalLoader.inspect_and_load(esp32s3, "esp32s3.uf2")
+        self.assertEqual(image_s2.architecture, "Xtensa LX7 (ESP32-S2)")
+        self.assertEqual(image_s3.architecture, "Xtensa LX7 (ESP32-S3)")
+        self.assertEqual(image_s2.bitness, 32)
+        self.assertEqual(image_s3.endianness, "little")
+
+    def test_uf2_without_family_id_remains_architecture_unknown(self):
+        block = _make_uf2_block(0x20000000, b"DATA", 0, 1, 0, flags=0)
+        image = IDAUniversalLoader.inspect_and_load(block, "generic.uf2")
+        self.assertEqual(image.architecture, "Unknown UF2 family (no family ID)")
+        self.assertEqual(image.bitness, 0)
+        self.assertEqual(image.endianness, "unknown")
+
     def test_uf2_architecture_is_not_guessed_for_unknown_family(self):
         block = _make_uf2_block(0x20000000, b"DATA", 0, 1, 0x12345678)
         image = IDAUniversalLoader.inspect_and_load(block, "unknown.uf2")
