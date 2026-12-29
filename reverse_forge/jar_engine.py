@@ -6,6 +6,8 @@ import re
 import zipfile
 from typing import Dict, List
 
+from reverse_forge.zip_names import effective_member_name, stored_member_name
+
 
 class JARFormatError(ValueError):
     pass
@@ -46,7 +48,7 @@ class JARAnalyzer:
                 infos = archive.infolist()
                 if len(infos) > cls.MAX_ENTRIES:
                     return "ZIP Archive"
-                names = {item.filename for item in infos}
+                names = {effective_member_name(item) for item in infos}
         except (zipfile.BadZipFile, OSError, ValueError):
             return "ZIP Archive"
         has_dex = any(name.lower().endswith(".dex") for name in names)
@@ -79,12 +81,16 @@ class JARAnalyzer:
             manifest = None
             seen = set()
             for item in infos:
-                name = item.filename
+                name = effective_member_name(item)
+                stored_name = stored_member_name(item)
                 if name in seen:
                     anomalies.append(f"duplicate member name: {name}")
                 seen.add(name)
-                if name.startswith("/") or re.match(r"^[A-Za-z]:", name) or ".." in name.split("/"):
-                    anomalies.append(f"unsafe archive path: {name}")
+                portable_name = name.replace("\\", "/")
+                if portable_name.startswith("/") or re.match(r"^[A-Za-z]:", name) or ".." in portable_name.split("/"):
+                    anomalies.append(f"unsafe archive path: {stored_name}")
+                if stored_name != name:
+                    anomalies.append(f"member name contains a NUL byte: {stored_name!r}")
                 if item.flag_bits & 1:
                     encrypted.append(name)
                     continue
@@ -110,7 +116,7 @@ class JARAnalyzer:
             # Stream every non-encrypted member to force CRC verification; never extract to disk.
             try:
                 for item in infos:
-                    if item.flag_bits & 1 or item.is_dir():
+                    if item.flag_bits & 1 or effective_member_name(item).endswith("/"):
                         continue
                     consumed = 0
                     with archive.open(item) as stream:

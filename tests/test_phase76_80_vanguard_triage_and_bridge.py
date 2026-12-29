@@ -218,7 +218,10 @@ class TestPhase76ArchiveContainerTriageEngine(unittest.TestCase):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
             zf.writestr("../escape.txt", b"parent traversal")
-            zf.writestr("C:\\Windows\\payload.dll", b"drive qualified")
+            drive_qualified = zipfile.ZipInfo("placeholder")
+            # ZipInfo() rewrites backslashes on Windows; assigning keeps them.
+            drive_qualified.filename = "C:\\Windows\\payload.dll"
+            zf.writestr(drive_qualified, b"drive qualified")
             zf.writestr("safe/normal.bin", b"ordinary member")
 
         report = ArchiveContainerTriageEngine().triage_container(buf.getvalue())

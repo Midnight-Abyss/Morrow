@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import contextlib
 import inspect
 import json
 import os
@@ -18,6 +19,17 @@ import unittest
 from unittest.mock import patch
 
 from reverse_forge.gui_server import BackgroundJobManager, GUIWorkbenchHandler
+
+
+@contextlib.contextmanager
+def _closed_temp_file(content=b""):
+    """Yield a temp file that is closed, because Windows blocks reopening an open one."""
+    with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as handle:
+        handle.write(content)
+    try:
+        yield handle
+    finally:
+        os.unlink(handle.name)
 
 
 class _VerifiedPrincipal:
@@ -243,7 +255,7 @@ class TestGuiReadApiAuthentication(unittest.TestCase):
 
     def test_project_state_isolated_by_tenant_user_and_target(self):
         GUIWorkbenchHandler.project_dbs.clear()
-        with tempfile.NamedTemporaryFile(suffix=".bin") as target:
+        with _closed_temp_file() as target:
             first_handler = object.__new__(GUIWorkbenchHandler)
             with patch.object(GUIWorkbenchHandler, "_get_auth_user", return_value=_VerifiedPrincipal()):
                 first_handler._bind_project_to_path(target.name)
@@ -267,9 +279,7 @@ class TestGuiReadApiAuthentication(unittest.TestCase):
             self.assertFalse(hasattr(GUIWorkbenchHandler, "project_db"))
 
             # A different target under the same principal is a different project.
-            with tempfile.NamedTemporaryFile(suffix=".bin") as second_target:
-                second_target.write(b"another target")
-                second_target.flush()
+            with _closed_temp_file(b"another target") as second_target:
                 second_target_handler = object.__new__(GUIWorkbenchHandler)
                 with patch.object(GUIWorkbenchHandler, "_get_auth_user", return_value=_VerifiedPrincipal()):
                     second_target_handler._bind_project_to_path(second_target.name)
@@ -425,8 +435,9 @@ class TestGuiReadApiAuthentication(unittest.TestCase):
         path = _write_patch_artifact(b"patched")
         try:
             self.assertTrue(os.path.isfile(path))
-            self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
-            self.assertEqual(os.stat(os.path.dirname(path)).st_mode & 0o777, 0o700)
+            if os.name == "posix":  # Windows does not express access as mode bits.
+                self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+                self.assertEqual(os.stat(os.path.dirname(path)).st_mode & 0o777, 0o700)
             with open(path, "rb") as handle:
                 self.assertEqual(handle.read(), b"patched")
         finally:
@@ -485,9 +496,7 @@ class TestGuiReadApiAuthentication(unittest.TestCase):
             self.assertEqual(payload.get("status"), "ready")
 
     def test_verified_principal_can_read_target_file_metadata(self):
-        with tempfile.NamedTemporaryFile(suffix=".bin") as target:
-            target.write(b"MZ" + (b"\x00" * 128))
-            target.flush()
+        with _closed_temp_file(b"MZ" + (b"\x00" * 128)) as target:
             path = "/api/load?path=" + urllib.parse.quote(target.name)
             with patch.object(GUIWorkbenchHandler, "_get_auth_user", return_value=_VerifiedPrincipal()):
                 status, payload = self._get(path)
