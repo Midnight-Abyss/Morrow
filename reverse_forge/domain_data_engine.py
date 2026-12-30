@@ -50,6 +50,15 @@ class DTBHeader:
     strings_size: int
 
 
+# UF2 family IDs from microsoft/uf2 utils/uf2families.json.
+UF2_ARCHITECTURES = {
+    0xE48BFF56: "ARM Cortex-M0+ (RP2040)",
+    0xE48BFF59: "ARM Cortex-M33 (RP2350)",
+    0xBFDD4EEE: "Xtensa LX7 (ESP32-S2)",
+    0xC47E5767: "Xtensa LX7 (ESP32-S3)",
+}
+
+
 class BinaryDomainEngine:
     BCD_8421 = {d: f"{d:04b}" for d in range(10)}
     AIKEN_2421 = {0:"0000",1:"0001",2:"0010",3:"0011",4:"0100",5:"1011",6:"1100",7:"1101",8:"1110",9:"1111"}

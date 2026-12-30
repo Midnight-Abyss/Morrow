@@ -26,7 +26,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import reverse_forge  # noqa: E402
-from reverse_forge.domain_data_engine import BinaryDomainEngine  # noqa: E402
+from reverse_forge.domain_data_engine import UF2_ARCHITECTURES, BinaryDomainEngine  # noqa: E402
 
 USER_AGENT = "Morrow-Upstream-Corpus/1.0 (+https://github.com/Midnight-Abyss/Morrow)"
 MAX_ARTIFACT_BYTES = 16 * 1024 * 1024
@@ -42,15 +42,6 @@ GP2040_RELEASE = "https://github.com/OpenStickCommunity/GP2040-CE/releases/downl
 DEBUGPROBE_RELEASE = "https://github.com/raspberrypi/debugprobe/releases/download/debugprobe-v2.3.1/"
 KALUMA_RELEASE = "https://github.com/kaluma-project/kaluma/releases/download/"
 TINYUF2_RELEASE = "https://github.com/adafruit/tinyuf2/releases/download/0.36.0/"
-
-# UF2 family IDs from microsoft/uf2 utils/uf2families.json. Architecture labels are
-# derived from the image itself so they cannot drift from the artifact.
-UF2_ARCHITECTURES = {
-    0xE48BFF56: "ARM Cortex-M0+ (RP2040)",
-    0xE48BFF59: "ARM Cortex-M33 (RP2350)",
-    0xBFDD4EEE: "Xtensa LX7 (ESP32-S2)",
-    0xC47E5767: "Xtensa LX7 (ESP32-S3)",
-}
 
 
 def _source(project, tag, commit, spdx, markers, artifacts, *, organisation, lineage_root=None):

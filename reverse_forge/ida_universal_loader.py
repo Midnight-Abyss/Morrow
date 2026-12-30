@@ -38,6 +38,8 @@ import struct
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
+from .domain_data_engine import UF2_ARCHITECTURES, BinaryDomainEngine
+
 
 @dataclass
 class UniversalLoadedImage:
@@ -47,7 +49,7 @@ class UniversalLoadedImage:
     bitness: int
     endianness: str
     base_va: int
-    entry_va: int
+    entry_va: Optional[int]  # None when the format records no entry point
     code_offset: int
     normalized_bytes: bytes
     sections: List[Dict[str, Any]] = field(default_factory=list)
@@ -172,22 +174,23 @@ class IDAUniversalLoader:
                 out[a - min_a] = b
         return bytes(out), min_a, entry_va if entry_va != 0x08000000 else min_a
 
+    @staticmethod
+    def _contiguous_ranges(memory: Dict[int, int]) -> List[Tuple[int, bytes]]:
+        """Group a sparse {address: byte} map into (start_address, bytes) runs.
+
+        Runs are in ascending address order, and any missing address ends a run.
+        """
+        # TODO(human): build and return the list of runs.
+        raise NotImplementedError
+
     @classmethod
-    def decode_uf2(cls, data: bytes) -> Tuple[bytes, int, int]:
-        """Decodes UF2 512-byte microcontroller flash blocks (`UF2\\n` magic)."""
-        mem: Dict[int, bytes] = {}
-        for off in range(0, len(data) - 511, 512):
-            blk = data[off : off + 512]
-            if blk[:4] == b"UF2\n":
-                target_addr, payload_size = struct.unpack_from("<II", blk, 12)
-                payload_size = min(payload_size, 476)
-                mem[target_addr] = blk[32 : 32 + payload_size]
-        if not mem:
-            return data, 0x10000000, 0x10000000
-        min_a = min(mem.keys())
-        chunks = [mem[k] for k in sorted(mem.keys())]
-        joined = b"".join(chunks)
-        return joined, min_a, min_a
+    def decode_uf2(cls, data: bytes) -> Tuple[List[Tuple[int, bytes]], Optional[int]]:
+        """Decodes a single-family UF2 file into (address ranges, family ID).
+
+        Raises DomainFormatError for malformed or multi-family input.
+        """
+        image = BinaryDomainEngine.parse_uf2(data)
+        return cls._contiguous_ranges(image.data), image.family_id
 
     @classmethod
     def inspect_and_load(cls, data: bytes, filename: str = "") -> UniversalLoadedImage:
@@ -231,19 +234,27 @@ class IDAUniversalLoader:
 
         # 3. UF2 Microcontroller Bootloader (`UF2\n`)
         if data[:4] == b"UF2\n":
-            norm, base_va, entry_va = cls.decode_uf2(data)
+            ranges, family_id = cls.decode_uf2(data)
+            sections, offset = [], 0
+            for index, (address, chunk) in enumerate(ranges):
+                sections.append({"name": f".uf2_flash{index}", "vaddr": hex(address), "vsize": len(chunk),
+                                 "file_offset": offset, "perms": "R-X"})
+                offset += len(chunk)
+            base_va = ranges[0][0] if ranges else 0
+            family = "none" if family_id is None else hex(family_id)
             return UniversalLoadedImage(
                 format_name="UF2 Microcontroller Flash Image",
                 format_family="Firmware / ROM",
-                architecture="ARM Cortex-M0+ / RP2040",
+                architecture=UF2_ARCHITECTURES.get(family_id, "unknown"),
                 bitness=32,
                 endianness="little",
                 base_va=base_va,
-                entry_va=entry_va,
+                entry_va=None,
                 code_offset=0,
-                normalized_bytes=norm,
-                sections=[{"name": ".uf2_flash", "vaddr": hex(base_va), "vsize": len(norm), "perms": "R-X"}],
-                loader_notes=[f"Reconstructed {len(norm)} flash bytes from UF2 blocks @ {hex(base_va)}"],
+                normalized_bytes=b"".join(chunk for _, chunk in ranges),
+                sections=sections,
+                loader_notes=[f"Reconstructed {offset} flash bytes in {len(sections)} range(s), family {family}",
+                              "UF2 records no entry point"],
             )
 
         # 4. Android Dalvik DEX / ODEX (`dex\n` / `dey\n`)

@@ -34,7 +34,9 @@ class TestIDAUniversalFormatsV30(unittest.TestCase):
         import struct
         uf2_blk = bytearray(512)
         uf2_blk[:4] = b"UF2\n"
-        struct.pack_into("<II", uf2_blk, 12, 0x10000100, 8)
+        struct.pack_into("<7I", uf2_blk, 0, 0x0A324655, 0x9E5D5157, 0x2000, 0x10000100, 8, 0, 1)
+        struct.pack_into("<I", uf2_blk, 28, 0xE48BFF56)
+        struct.pack_into("<I", uf2_blk, 508, 0x0AB16F30)
         uf2_blk[32:40] = b"\x10\xb5\x04\x48\x19\x21\x10\xbd"
         img_uf2 = IDAUniversalLoader.inspect_and_load(bytes(uf2_blk), "blink.uf2")
         self.assertEqual(img_uf2.format_name, "UF2 Microcontroller Flash Image")
